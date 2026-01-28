@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text & JSON Diff | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .diff-line {
+      font-family: var(--font-mono);
+      font-size: var(--font-size-sm);
+      padding: 2px 8px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .diff-added {
+      background-color: rgba(63, 185, 80, 0.15);
+      border-left: 3px solid var(--accent-success);
+    }
+    .diff-removed {
+      background-color: rgba(248, 81, 73, 0.15);
+      border-left: 3px solid var(--accent-error);
+    }
+    .diff-unchanged {
+      background-color: var(--bg-primary);
+      color: var(--text-tertiary);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Text & JSON Diff</h2>
+        <p class="tool-info__description">
+          Compare two text files or JSON documents side-by-side with highlighted differences.
+        </p>
+      </div>
+
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <button id="textModeBtn" class="btn btn--primary">Text Mode</button>
+          <button id="jsonModeBtn" class="btn">JSON Mode</button>
+        </div>
+        <div class="toolbar__group">
+          <button id="compareBtn" class="btn btn--primary">Compare</button>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); margin-bottom: var(--space-lg);">
+        <div class="pane">
+          <div class="pane__header">Original</div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="text1"
+              class="full-height"
+              placeholder="Enter original text..."
+              spellcheck="false"
+              style="border: none; border-radius: 0; min-height: 300px;"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane__header">Modified</div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="text2"
+              class="full-height"
+              placeholder="Enter modified text..."
+              spellcheck="false"
+              style="border: none; border-radius: 0; min-height: 300px;"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div id="diffResults" class="hidden">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md);">
+            <h3 style="margin: 0;">Diff Results</h3>
+            <div id="diffStats" style="font-size: var(--font-size-sm);"></div>
+          </div>
+          <div id="diffOutput" style="max-height: 600px; overflow-y: auto;"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const text1 = document.getElementById('text1');
+    const text2 = document.getElementById('text2');
+    const diffResults = document.getElementById('diffResults');
+    const diffOutput = document.getElementById('diffOutput');
+    const diffStats = document.getElementById('diffStats');
+    const textModeBtn = document.getElementById('textModeBtn');
+    const jsonModeBtn = document.getElementById('jsonModeBtn');
+
+    let mode = 'text';
+
+    textModeBtn.addEventListener('click', () => {
+      mode = 'text';
+      textModeBtn.classList.add('btn--primary');
+      jsonModeBtn.classList.remove('btn--primary');
+    });
+
+    jsonModeBtn.addEventListener('click', () => {
+      mode = 'json';
+      jsonModeBtn.classList.add('btn--primary');
+      textModeBtn.classList.remove('btn--primary');
+    });
+
+    function computeDiff(str1, str2) {
+      const lines1 = str1.split('\n');
+      const lines2 = str2.split('\n');
+
+      const lcs = computeLCS(lines1, lines2);
+      const diff = [];
+
+      let i = 0, j = 0, k = 0;
+
+      while (i < lines1.length || j < lines2.length) {
+        if (k < lcs.length && i < lines1.length && lines1[i] === lcs[k]) {
+          diff.push({ type: 'unchanged', content: lines1[i] });
+          i++;
+          j++;
+          k++;
+        } else if (k < lcs.length && j < lines2.length && lines2[j] === lcs[k]) {
+          diff.push({ type: 'unchanged', content: lines2[j] });
+          i++;
+          j++;
+          k++;
+        } else if (i < lines1.length && (k >= lcs.length || lines1[i] !== lcs[k])) {
+          diff.push({ type: 'removed', content: lines1[i] });
+          i++;
+        } else if (j < lines2.length && (k >= lcs.length || lines2[j] !== lcs[k])) {
+          diff.push({ type: 'added', content: lines2[j] });
+          j++;
+        } else {
+          break;
+        }
+      }
+
+      return diff;
+    }
+
+    function computeLCS(arr1, arr2) {
+      const m = arr1.length;
+      const n = arr2.length;
+      const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          if (arr1[i - 1] === arr2[j - 1]) {
+            dp[i][j] = dp[i - 1][j - 1] + 1;
+          } else {
+            dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+          }
+        }
+      }
+
+      const lcs = [];
+      let i = m, j = n;
+      while (i > 0 && j > 0) {
+        if (arr1[i - 1] === arr2[j - 1]) {
+          lcs.unshift(arr1[i - 1]);
+          i--;
+          j--;
+        } else if (dp[i - 1][j] > dp[i][j - 1]) {
+          i--;
+        } else {
+          j--;
+        }
+      }
+
+      return lcs;
+    }
+
+    function renderDiff(diff) {
+      const added = diff.filter(d => d.type === 'added').length;
+      const removed = diff.filter(d => d.type === 'removed').length;
+      const unchanged = diff.filter(d => d.type === 'unchanged').length;
+
+      diffStats.innerHTML = `
+        <span class="badge badge--success">${added} added</span>
+        <span class="badge" style="background-color: rgba(248, 81, 73, 0.2); color: var(--accent-error); border-color: var(--accent-error);">${removed} removed</span>
+        <span class="badge">${unchanged} unchanged</span>
+      `;
+
+      let html = '';
+      diff.forEach((line, index) => {
+        const lineNum = index + 1;
+        let cssClass = 'diff-unchanged';
+        let symbol = ' ';
+
+        if (line.type === 'added') {
+          cssClass = 'diff-added';
+          symbol = '+';
+        } else if (line.type === 'removed') {
+          cssClass = 'diff-removed';
+          symbol = '-';
+        }
+
+        html += `<div class="diff-line ${cssClass}">${symbol} ${escapeHtml(line.content)}</div>`;
+      });
+
+      diffOutput.innerHTML = html;
+      diffResults.classList.remove('hidden');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    document.getElementById('compareBtn').addEventListener('click', () => {
+      let input1 = text1.value;
+      let input2 = text2.value;
+
+      if (!input1 && !input2) {
+        DevUtils.showToast('Please enter text in both fields', 'warning');
+        return;
+      }
+
+      if (mode === 'json') {
+        try {
+          const json1 = JSON.parse(input1 || '{}');
+          const json2 = JSON.parse(input2 || '{}');
+          input1 = JSON.stringify(json1, null, 2);
+          input2 = JSON.stringify(json2, null, 2);
+        } catch (error) {
+          DevUtils.showToast('Invalid JSON: ' + error.message, 'error');
+          return;
+        }
+      }
+
+      const diff = computeDiff(input1, input2);
+      renderDiff(diff);
+      DevUtils.showToast('Comparison complete', 'success');
+    });
+
+    text1.focus();
+  </script>
+</body>
+</html>

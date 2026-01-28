@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timestamp Converter | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+      <nav class="app-header__nav">
+        <span class="badge badge--primary">⭐ Featured</span>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Tool Info -->
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Timestamp Converter</h2>
+        <p class="tool-info__description">
+          Convert between Unix timestamps and human-readable dates. Supports seconds, milliseconds, microseconds, and relative time formatting.
+        </p>
+      </div>
+
+      <!-- Current Time Section -->
+      <div class="card mb-2">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md);">
+          <h3 style="margin: 0; color: var(--text-primary);">⏰ Current Time</h3>
+          <button id="nowBtn" class="btn btn--primary btn--small">
+            🔄 Refresh
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); font-size: var(--font-size-sm);">
+          <div>
+            <div class="form-label">Unix (seconds)</div>
+            <div style="font-size: var(--font-size-base); color: var(--text-primary); font-weight: 600;" id="nowSeconds"></div>
+          </div>
+          <div>
+            <div class="form-label">Unix (milliseconds)</div>
+            <div style="font-size: var(--font-size-base); color: var(--text-primary); font-weight: 600;" id="nowMillis"></div>
+          </div>
+          <div>
+            <div class="form-label">ISO 8601</div>
+            <div style="font-size: var(--font-size-base); color: var(--text-primary); font-weight: 600;" id="nowISO"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Pane Layout -->
+      <div class="two-pane">
+        <!-- Timestamp to Date -->
+        <div class="pane">
+          <div class="pane__header">
+            Timestamp → Date
+          </div>
+          <div class="pane__content">
+            <div class="form-group">
+              <label class="form-label">Timestamp</label>
+              <input
+                type="text"
+                id="timestampInput"
+                placeholder="Enter Unix timestamp (e.g., 1609459200)"
+                autocomplete="off"
+              >
+              <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-sm);">
+                <button id="useNowBtn" class="btn btn--small">
+                  Use Now
+                </button>
+                <select id="timestampUnit" class="btn btn--small">
+                  <option value="s">Seconds</option>
+                  <option value="ms" selected>Milliseconds</option>
+                  <option value="us">Microseconds</option>
+                  <option value="ns">Nanoseconds</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="timestampResults">
+              <div style="text-align: center; color: var(--text-tertiary); padding: var(--space-md);">
+                Enter a timestamp above
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Date to Timestamp -->
+        <div class="pane">
+          <div class="pane__header">
+            Date → Timestamp
+          </div>
+          <div class="pane__content">
+            <div class="form-group">
+              <label class="form-label">Date & Time</label>
+              <input
+                type="datetime-local"
+                id="dateInput"
+                style="width: 100%;"
+              >
+              <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-sm);">
+                <button id="setNowDateBtn" class="btn btn--small">
+                  Use Now
+                </button>
+              </div>
+            </div>
+
+            <div id="dateResults">
+              <div style="text-align: center; color: var(--text-tertiary); padding: var(--space-md);">
+                Select a date above
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Info -->
+      <div class="card mt-2">
+        <h3 class="card__header">Quick Reference</h3>
+        <div class="card__body" style="font-size: var(--font-size-sm);">
+          <p><strong>Unix Epoch:</strong> January 1, 1970 00:00:00 UTC</p>
+          <p><strong>Seconds:</strong> Standard Unix timestamp (10 digits)</p>
+          <p><strong>Milliseconds:</strong> JavaScript timestamp (13 digits)</p>
+          <p><strong>Microseconds:</strong> 16 digits (1/1,000,000 second)</p>
+          <p style="margin-bottom: 0;"><strong>Nanoseconds:</strong> 19 digits (1/1,000,000,000 second)</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Load Utilities -->
+  <script src="../js/utils.js"></script>
+
+  <!-- Tool Script -->
+  <script>
+    // ============================================
+    // Timestamp Converter
+    // ============================================
+
+    const timestampInput = document.getElementById('timestampInput');
+    const timestampResults = document.getElementById('timestampResults');
+    const timestampUnit = document.getElementById('timestampUnit');
+    const dateInput = document.getElementById('dateInput');
+    const dateResults = document.getElementById('dateResults');
+
+    // ============================================
+    // Current Time Display
+    // ============================================
+
+    function updateCurrentTime() {
+      const now = Date.now();
+      const date = new Date(now);
+
+      document.getElementById('nowSeconds').textContent = Math.floor(now / 1000);
+      document.getElementById('nowMillis').textContent = now;
+      document.getElementById('nowISO').textContent = date.toISOString();
+    }
+
+    document.getElementById('nowBtn').addEventListener('click', updateCurrentTime);
+
+    // Auto-update current time every second
+    setInterval(updateCurrentTime, 1000);
+
+    // ============================================
+    // Timestamp to Date Conversion
+    // ============================================
+
+    function convertTimestamp() {
+      const input = timestampInput.value.trim();
+
+      if (!input) {
+        timestampResults.innerHTML = '<div style="text-align: center; color: var(--text-tertiary); padding: var(--space-md);">Enter a timestamp above</div>';
+        return;
+      }
+
+      const timestamp = parseFloat(input);
+
+      if (isNaN(timestamp)) {
+        timestampResults.innerHTML = '<div class="alert alert--error">Invalid timestamp</div>';
+        return;
+      }
+
+      // Convert to milliseconds
+      let ms;
+      const unit = timestampUnit.value;
+
+      switch(unit) {
+        case 's':
+          ms = timestamp * 1000;
+          break;
+        case 'ms':
+          ms = timestamp;
+          break;
+        case 'us':
+          ms = timestamp / 1000;
+          break;
+        case 'ns':
+          ms = timestamp / 1000000;
+          break;
+      }
+
+      const date = new Date(ms);
+
+      if (isNaN(date.getTime())) {
+        timestampResults.innerHTML = '<div class="alert alert--error">Invalid timestamp - out of range</div>';
+        return;
+      }
+
+      const relativeTime = DevUtils.getRelativeTime(ms);
+
+      timestampResults.innerHTML = `
+        <div>
+          <div class="form-group">
+            <label class="form-label">Local Time</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${date.toLocaleString()}</span>
+              <button class="btn btn--small copy-btn" data-value="${date.toLocaleString()}">📋</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">UTC</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${date.toUTCString()}</span>
+              <button class="btn btn--small copy-btn" data-value="${date.toUTCString()}">📋</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ISO 8601</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${date.toISOString()}</span>
+              <button class="btn btn--small copy-btn" data-value="${date.toISOString()}">📋</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Relative Time</label>
+            <div class="code-block">
+              <span class="badge badge--primary" style="font-size: var(--font-size-base);">${relativeTime}</span>
+            </div>
+          </div>
+
+          <div class="form-group mb-0">
+            <label class="form-label">All Formats</label>
+            <div style="display: grid; gap: var(--space-sm); font-size: var(--font-size-sm);">
+              ${renderAllFormats(ms)}
+            </div>
+          </div>
+        </div>
+      `;
+
+      attachCopyHandlers();
+    }
+
+    function renderAllFormats(ms) {
+      const seconds = Math.floor(ms / 1000);
+      const microseconds = Math.floor(ms * 1000);
+      const nanoseconds = Math.floor(ms * 1000000);
+
+      return `
+        <div style="display: flex; justify-content: space-between; padding: var(--space-sm); background-color: var(--bg-tertiary); border-radius: 4px;">
+          <span style="color: var(--text-secondary);">Seconds:</span>
+          <span style="font-weight: 600;">${seconds}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; padding: var(--space-sm); background-color: var(--bg-tertiary); border-radius: 4px;">
+          <span style="color: var(--text-secondary);">Milliseconds:</span>
+          <span style="font-weight: 600;">${ms}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; padding: var(--space-sm); background-color: var(--bg-tertiary); border-radius: 4px;">
+          <span style="color: var(--text-secondary);">Microseconds:</span>
+          <span style="font-weight: 600;">${microseconds}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; padding: var(--space-sm); background-color: var(--bg-tertiary); border-radius: 4px;">
+          <span style="color: var(--text-secondary);">Nanoseconds:</span>
+          <span style="font-weight: 600;">${nanoseconds}</span>
+        </div>
+      `;
+    }
+
+    // ============================================
+    // Date to Timestamp Conversion
+    // ============================================
+
+    function convertDate() {
+      const input = dateInput.value;
+
+      if (!input) {
+        dateResults.innerHTML = '<div style="text-align: center; color: var(--text-tertiary); padding: var(--space-md);">Select a date above</div>';
+        return;
+      }
+
+      const date = new Date(input);
+
+      if (isNaN(date.getTime())) {
+        dateResults.innerHTML = '<div class="alert alert--error">Invalid date</div>';
+        return;
+      }
+
+      const ms = date.getTime();
+      const seconds = Math.floor(ms / 1000);
+      const microseconds = Math.floor(ms * 1000);
+      const nanoseconds = Math.floor(ms * 1000000);
+
+      dateResults.innerHTML = `
+        <div>
+          <div class="form-group">
+            <label class="form-label">Seconds (Unix)</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${seconds}</span>
+              <button class="btn btn--small copy-btn" data-value="${seconds}">📋</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Milliseconds (JavaScript)</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${ms}</span>
+              <button class="btn btn--small copy-btn" data-value="${ms}">📋</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Microseconds</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${microseconds}</span>
+              <button class="btn btn--small copy-btn" data-value="${microseconds}">📋</button>
+            </div>
+          </div>
+
+          <div class="form-group mb-0">
+            <label class="form-label">Nanoseconds</label>
+            <div class="code-block" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>${nanoseconds}</span>
+              <button class="btn btn--small copy-btn" data-value="${nanoseconds}">📋</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      attachCopyHandlers();
+    }
+
+    // ============================================
+    // Helper Functions
+    // ============================================
+
+    function attachCopyHandlers() {
+      document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          DevUtils.copyToClipboard(this.dataset.value, this);
+        });
+      });
+    }
+
+    // ============================================
+    // Event Handlers
+    // ============================================
+
+    timestampInput.addEventListener('input', DevUtils.debounce(convertTimestamp, 300));
+    timestampUnit.addEventListener('change', convertTimestamp);
+
+    dateInput.addEventListener('change', convertDate);
+
+    document.getElementById('useNowBtn').addEventListener('click', () => {
+      const now = Date.now();
+      timestampInput.value = now;
+      convertTimestamp();
+    });
+
+    document.getElementById('setNowDateBtn').addEventListener('click', () => {
+      const now = new Date();
+      // Format for datetime-local input
+      const formatted = now.getFullYear() + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+        String(now.getDate()).padStart(2, '0') + 'T' +
+        String(now.getHours()).padStart(2, '0') + ':' +
+        String(now.getMinutes()).padStart(2, '0');
+
+      dateInput.value = formatted;
+      convertDate();
+    });
+
+    // ============================================
+    // Initialization
+    // ============================================
+
+    updateCurrentTime();
+    timestampInput.focus();
+
+    console.log('Timestamp Converter loaded');
+  </script>
+</body>
+</html>

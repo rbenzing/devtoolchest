@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Universal Encoder / Decoder | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+      <nav class="app-header__nav">
+        <span class="badge badge--primary">⭐ Featured</span>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Tool Info -->
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Universal Encoder / Decoder</h2>
+        <p class="tool-info__description">
+          Encode and decode text between multiple formats: Base64, URL encoding, Hex, Binary, and ASCII.
+          Auto-detection helps identify the input format.
+        </p>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <label class="form-label mb-0" style="margin-right: 0.5rem;">Input Format:</label>
+          <select id="inputFormat" class="btn">
+            <option value="text">Plain Text</option>
+            <option value="base64">Base64</option>
+            <option value="url">URL Encoded</option>
+            <option value="hex">Hexadecimal</option>
+            <option value="binary">Binary</option>
+          </select>
+
+          <label class="form-label mb-0" style="margin-right: 0.5rem; margin-left: 1rem;">Output Format:</label>
+          <select id="outputFormat" class="btn">
+            <option value="base64">Base64</option>
+            <option value="url">URL Encoded</option>
+            <option value="hex">Hexadecimal</option>
+            <option value="binary">Binary</option>
+            <option value="text">Plain Text</option>
+          </select>
+
+          <button id="swapBtn" class="btn" title="Swap input and output">
+            ⇄ Swap
+          </button>
+        </div>
+
+        <div class="toolbar__group">
+          <button id="detectBtn" class="btn btn--primary">
+            🔍 Auto-Detect
+          </button>
+        </div>
+      </div>
+
+      <!-- Two-Pane Layout -->
+      <div class="two-pane">
+        <!-- Input Pane -->
+        <div class="pane">
+          <div class="pane__header">
+            Input <span id="inputFormatLabel">(Plain Text)</span>
+            <span id="inputStats" style="float: right; color: var(--text-tertiary);"></span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="inputText"
+              class="full-height"
+              placeholder="Enter or paste your text here...&#10;&#10;Try pasting Base64, URL encoded, hex, or binary data and click Auto-Detect!"
+              style="border: none; border-radius: 0;"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="clearInputBtn" class="btn btn--small">
+              Clear
+            </button>
+            <button id="pasteBtn" class="btn btn--small">
+              📋 Paste
+            </button>
+            <input type="file" id="fileInput" style="display: none;" accept=".txt,.json,.xml,.csv">
+            <button id="loadFileBtn" class="btn btn--small">
+              📁 Load File
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Pane -->
+        <div class="pane">
+          <div class="pane__header">
+            Output <span id="outputFormatLabel">(Base64)</span>
+            <span id="outputStats" style="float: right; color: var(--text-tertiary);"></span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="outputText"
+              class="full-height"
+              placeholder="Encoded/decoded result will appear here..."
+              readonly
+              style="border: none; border-radius: 0; background-color: var(--bg-primary);"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="copyBtn" class="btn btn--primary btn--small">
+              📋 Copy
+            </button>
+            <button id="downloadBtn" class="btn btn--small">
+              💾 Download
+            </button>
+            <button id="clearOutputBtn" class="btn btn--small">
+              Clear
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Reference -->
+      <div class="card mt-2">
+        <h3 class="card__header">Quick Reference</h3>
+        <div class="card__body" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md);">
+          <div>
+            <strong style="color: var(--text-primary);">Base64</strong>
+            <p style="margin: 0; font-size: var(--font-size-sm);">Standard encoding for binary data in text format</p>
+          </div>
+          <div>
+            <strong style="color: var(--text-primary);">URL Encoding</strong>
+            <p style="margin: 0; font-size: var(--font-size-sm);">Percent-encoding for URLs and query strings</p>
+          </div>
+          <div>
+            <strong style="color: var(--text-primary);">Hexadecimal</strong>
+            <p style="margin: 0; font-size: var(--font-size-sm);">Base-16 representation (0-9, A-F)</p>
+          </div>
+          <div>
+            <strong style="color: var(--text-primary);">Binary</strong>
+            <p style="margin: 0; font-size: var(--font-size-sm);">Base-2 representation (0s and 1s)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Keyboard Shortcuts -->
+      <div style="margin-top: var(--space-lg); padding: var(--space-md); background-color: var(--bg-secondary); border-radius: 6px; font-size: var(--font-size-sm); color: var(--text-tertiary);">
+        <strong style="color: var(--text-primary);">Keyboard Shortcuts:</strong>
+        <kbd>Ctrl+Enter</kbd> Convert |
+        <kbd>Ctrl+C</kbd> Copy output |
+        <kbd>Ctrl+K</kbd> Clear all |
+        <kbd>Ctrl+D</kbd> Auto-detect
+      </div>
+    </main>
+  </div>
+
+  <!-- Load Utilities -->
+  <script src="../js/utils.js"></script>
+
+  <!-- Tool Script -->
+  <script>
+    // ============================================
+    // Universal Encoder/Decoder
+    // ============================================
+
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const inputFormat = document.getElementById('inputFormat');
+    const outputFormat = document.getElementById('outputFormat');
+    const inputFormatLabel = document.getElementById('inputFormatLabel');
+    const outputFormatLabel = document.getElementById('outputFormatLabel');
+    const inputStats = document.getElementById('inputStats');
+    const outputStats = document.getElementById('outputStats');
+
+    // ============================================
+    // Encoding/Decoding Functions
+    // ============================================
+
+    function encode(text, format) {
+      if (!text) return '';
+
+      try {
+        switch(format) {
+          case 'base64':
+            return DevUtils.encodeBase64(text);
+          case 'url':
+            return DevUtils.encodeURL(text);
+          case 'hex':
+            return DevUtils.stringToHex(text);
+          case 'binary':
+            return DevUtils.stringToBinary(text);
+          case 'text':
+            return text;
+          default:
+            return text;
+        }
+      } catch (error) {
+        DevUtils.showToast('Encoding error: ' + error.message, 'error');
+        return '';
+      }
+    }
+
+    function decode(text, format) {
+      if (!text) return '';
+
+      try {
+        switch(format) {
+          case 'base64':
+            return DevUtils.decodeBase64(text);
+          case 'url':
+            return DevUtils.decodeURL(text);
+          case 'hex':
+            return DevUtils.hexToString(text);
+          case 'binary':
+            return DevUtils.binaryToString(text);
+          case 'text':
+            return text;
+          default:
+            return text;
+        }
+      } catch (error) {
+        DevUtils.showToast('Decoding error: ' + error.message, 'error');
+        return '';
+      }
+    }
+
+    function convert() {
+      const input = inputText.value;
+      const inFormat = inputFormat.value;
+      const outFormat = outputFormat.value;
+
+      if (!input.trim()) {
+        outputText.value = '';
+        updateStats();
+        return;
+      }
+
+      let result;
+
+      // If same format, just copy
+      if (inFormat === outFormat) {
+        result = input;
+      }
+      // If input is text, encode to output format
+      else if (inFormat === 'text') {
+        result = encode(input, outFormat);
+      }
+      // If output is text, decode from input format
+      else if (outFormat === 'text') {
+        result = decode(input, inFormat);
+      }
+      // Otherwise, decode from input format then encode to output format
+      else {
+        const decoded = decode(input, inFormat);
+        result = encode(decoded, outFormat);
+      }
+
+      outputText.value = result;
+      updateStats();
+    }
+
+    // ============================================
+    // Auto-Detection
+    // ============================================
+
+    function autoDetectFormat(text) {
+      if (!text || !text.trim()) return 'text';
+
+      // Remove whitespace for testing
+      const trimmed = text.trim();
+
+      // Check for Base64 (alphanumeric + / + = and length divisible by 4)
+      if (/^[A-Za-z0-9+/]+=*$/.test(trimmed) && trimmed.length % 4 === 0 && trimmed.length > 10) {
+        return 'base64';
+      }
+
+      // Check for URL encoding (contains % followed by hex digits)
+      if (/%[0-9A-Fa-f]{2}/.test(trimmed)) {
+        return 'url';
+      }
+
+      // Check for hex (only 0-9, A-F, a-f, spaces allowed)
+      if (/^[0-9A-Fa-f\s]+$/.test(trimmed) && trimmed.replace(/\s/g, '').length % 2 === 0) {
+        return 'hex';
+      }
+
+      // Check for binary (only 0s, 1s, and spaces)
+      if (/^[01\s]+$/.test(trimmed) && trimmed.replace(/\s/g, '').length >= 8) {
+        return 'binary';
+      }
+
+      return 'text';
+    }
+
+    function detectAndSet() {
+      const detected = autoDetectFormat(inputText.value);
+      inputFormat.value = detected;
+      updateLabels();
+      convert();
+
+      DevUtils.showToast(`Detected format: ${formatNames[detected]}`, 'success');
+    }
+
+    // ============================================
+    // UI Updates
+    // ============================================
+
+    const formatNames = {
+      'text': 'Plain Text',
+      'base64': 'Base64',
+      'url': 'URL Encoded',
+      'hex': 'Hexadecimal',
+      'binary': 'Binary'
+    };
+
+    function updateLabels() {
+      inputFormatLabel.textContent = `(${formatNames[inputFormat.value]})`;
+      outputFormatLabel.textContent = `(${formatNames[outputFormat.value]})`;
+    }
+
+    function updateStats() {
+      const inputLength = inputText.value.length;
+      const outputLength = outputText.value.length;
+
+      inputStats.textContent = inputLength > 0 ? `${DevUtils.formatNumber(inputLength)} chars` : '';
+      outputStats.textContent = outputLength > 0 ? `${DevUtils.formatNumber(outputLength)} chars` : '';
+    }
+
+    function swapFormats() {
+      const temp = inputFormat.value;
+      inputFormat.value = outputFormat.value;
+      outputFormat.value = temp;
+      updateLabels();
+      convert();
+    }
+
+    // ============================================
+    // Event Handlers
+    // ============================================
+
+    inputText.addEventListener('input', DevUtils.debounce(() => {
+      convert();
+    }, 300));
+
+    inputFormat.addEventListener('change', () => {
+      updateLabels();
+      convert();
+    });
+
+    outputFormat.addEventListener('change', () => {
+      updateLabels();
+      convert();
+    });
+
+    document.getElementById('swapBtn').addEventListener('click', swapFormats);
+    document.getElementById('detectBtn').addEventListener('click', detectAndSet);
+
+    document.getElementById('clearInputBtn').addEventListener('click', () => {
+      inputText.value = '';
+      outputText.value = '';
+      updateStats();
+    });
+
+    document.getElementById('clearOutputBtn').addEventListener('click', () => {
+      outputText.value = '';
+      updateStats();
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      if (outputText.value) {
+        DevUtils.copyToClipboard(outputText.value, this);
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (outputText.value) {
+        const formatExt = {
+          'text': 'txt',
+          'base64': 'b64',
+          'url': 'txt',
+          'hex': 'hex',
+          'binary': 'bin'
+        };
+        const ext = formatExt[outputFormat.value] || 'txt';
+        DevUtils.downloadFile(outputText.value, `encoded.${ext}`, 'text/plain');
+      } else {
+        DevUtils.showToast('Nothing to download', 'warning');
+      }
+    });
+
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        inputText.value = text;
+        convert();
+        DevUtils.showToast('Pasted from clipboard', 'success');
+      } catch (err) {
+        DevUtils.showToast('Failed to paste from clipboard', 'error');
+      }
+    });
+
+    document.getElementById('loadFileBtn').addEventListener('click', () => {
+      document.getElementById('fileInput').click();
+    });
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        try {
+          const text = await DevUtils.readFileAsText(file);
+          inputText.value = text;
+          convert();
+          DevUtils.showToast(`Loaded ${file.name}`, 'success');
+        } catch (err) {
+          DevUtils.showToast('Failed to load file', 'error');
+        }
+      }
+    });
+
+    // ============================================
+    // Keyboard Shortcuts
+    // ============================================
+
+    document.addEventListener('keydown', (e) => {
+      // Ctrl+Enter: Convert
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        convert();
+      }
+
+      // Ctrl+C: Copy (when not in input)
+      if (e.ctrlKey && e.key === 'c' && document.activeElement !== inputText) {
+        e.preventDefault();
+        if (outputText.value) {
+          DevUtils.copyToClipboard(outputText.value);
+        }
+      }
+
+      // Ctrl+K: Clear all
+      if (e.ctrlKey && e.key === 'k') {
+        e.preventDefault();
+        inputText.value = '';
+        outputText.value = '';
+        updateStats();
+      }
+
+      // Ctrl+D: Auto-detect
+      if (e.ctrlKey && e.key === 'd') {
+        e.preventDefault();
+        detectAndSet();
+      }
+    });
+
+    // ============================================
+    // Initialization
+    // ============================================
+
+    updateLabels();
+    updateStats();
+    inputText.focus();
+
+    console.log('Universal Encoder/Decoder loaded');
+  </script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MIME Type Lookup | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">MIME Type Lookup</h2>
+        <p class="tool-info__description">
+          Look up MIME types by file extension or search for extensions by MIME type.
+        </p>
+      </div>
+
+      <div class="single-pane mb-2">
+        <div class="form-group">
+          <label class="form-label">Search</label>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Enter file extension (.jpg) or MIME type (image/jpeg)"
+            autocomplete="off"
+          >
+        </div>
+      </div>
+
+      <div id="results"></div>
+
+      <div class="card mt-2">
+        <h3 class="card__header">Common MIME Types</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--space-md); font-size: var(--font-size-sm);">
+          <div>
+            <strong>Images</strong>
+            <div style="color: var(--text-secondary); margin-top: var(--space-xs);">
+              .jpg → image/jpeg<br>
+              .png → image/png<br>
+              .gif → image/gif<br>
+              .svg → image/svg+xml
+            </div>
+          </div>
+          <div>
+            <strong>Documents</strong>
+            <div style="color: var(--text-secondary); margin-top: var(--space-xs);">
+              .pdf → application/pdf<br>
+              .doc → application/msword<br>
+              .docx → application/vnd.openxmlformats-officedocument.wordprocessingml.document
+            </div>
+          </div>
+          <div>
+            <strong>Web</strong>
+            <div style="color: var(--text-secondary); margin-top: var(--space-xs);">
+              .html → text/html<br>
+              .css → text/css<br>
+              .js → text/javascript<br>
+              .json → application/json
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const mimeTypes = {
+      '.html': 'text/html',
+      '.htm': 'text/html',
+      '.css': 'text/css',
+      '.js': 'text/javascript',
+      '.json': 'application/json',
+      '.xml': 'application/xml',
+      '.txt': 'text/plain',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.gif': 'image/gif',
+      '.svg': 'image/svg+xml',
+      '.webp': 'image/webp',
+      '.ico': 'image/x-icon',
+      '.pdf': 'application/pdf',
+      '.zip': 'application/zip',
+      '.tar': 'application/x-tar',
+      '.gz': 'application/gzip',
+      '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
+      '.mp4': 'video/mp4',
+      '.webm': 'video/webm',
+      '.avi': 'video/x-msvideo',
+      '.doc': 'application/msword',
+      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      '.xls': 'application/vnd.ms-excel',
+      '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      '.ppt': 'application/vnd.ms-powerpoint',
+      '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      '.woff': 'font/woff',
+      '.woff2': 'font/woff2',
+      '.ttf': 'font/ttf',
+      '.otf': 'font/otf',
+      '.csv': 'text/csv'
+    };
+
+    function search(query) {
+      query = query.trim().toLowerCase();
+
+      if (!query) {
+        document.getElementById('results').innerHTML = '';
+        return;
+      }
+
+      const results = [];
+
+      if (query.startsWith('.')) {
+        if (mimeTypes[query]) {
+          results.push({ ext: query, mime: mimeTypes[query] });
+        }
+      } else {
+        Object.entries(mimeTypes).forEach(([ext, mime]) => {
+          if (mime.toLowerCase().includes(query) || ext.includes(query)) {
+            results.push({ ext, mime });
+          }
+        });
+      }
+
+      displayResults(results, query);
+    }
+
+    function displayResults(results, query) {
+      const container = document.getElementById('results');
+
+      if (results.length === 0) {
+        container.innerHTML = '<div class="alert alert--info">No results found for "' + query + '"</div>';
+        return;
+      }
+
+      let html = '<div class="card"><h3 class="card__header">Search Results (' + results.length + ')</h3>';
+      html += '<table><thead><tr><th>Extension</th><th>MIME Type</th></tr></thead><tbody>';
+
+      results.forEach(r => {
+        html += `<tr><td><code>${r.ext}</code></td><td><code>${r.mime}</code></td></tr>`;
+      });
+
+      html += '</tbody></table></div>';
+      container.innerHTML = html;
+    }
+
+    document.getElementById('searchInput').addEventListener('input', DevUtils.debounce((e) => {
+      search(e.target.value);
+    }, 300));
+
+    document.getElementById('searchInput').focus();
+  </script>
+</body>
+</html>

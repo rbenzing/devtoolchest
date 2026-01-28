@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure Random Generator | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Secure Random Generator</h2>
+        <p class="tool-info__description">
+          Generate cryptographically secure random strings, UUIDs, and tokens using crypto.getRandomValues().
+        </p>
+      </div>
+
+      <div class="grid grid--2">
+        <div class="card">
+          <h3 class="card__header">Random String</h3>
+          <div class="form-group">
+            <label class="form-label">Length</label>
+            <input type="number" id="stringLength" value="32" min="1" max="1024">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Character Set</label>
+            <select id="charsetSelect">
+              <option value="alphanumeric">Alphanumeric (A-Z, a-z, 0-9)</option>
+              <option value="hex">Hexadecimal (0-9, a-f)</option>
+              <option value="alpha">Alphabetic (A-Z, a-z)</option>
+              <option value="numeric">Numeric (0-9)</option>
+              <option value="lowercase">Lowercase (a-z)</option>
+              <option value="uppercase">Uppercase (A-Z)</option>
+              <option value="base64">Base64-safe (A-Z, a-z, 0-9, -, _)</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="form-group hidden" id="customCharsetGroup">
+            <label class="form-label">Custom Characters</label>
+            <input type="text" id="customCharset" placeholder="Enter allowed characters">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Output</label>
+            <textarea id="stringOutput" readonly style="min-height: 100px;"></textarea>
+          </div>
+          <div class="btn-group">
+            <button id="generateString" class="btn btn--primary">Generate</button>
+            <button id="copyString" class="btn">📋 Copy</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card__header">UUID Generator</h3>
+          <div class="form-group">
+            <label class="form-label">UUID Version</label>
+            <select id="uuidVersion">
+              <option value="v4">UUID v4 (Random)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Quantity</label>
+            <input type="number" id="uuidQuantity" value="1" min="1" max="100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Format</label>
+            <select id="uuidFormat">
+              <option value="standard">Standard (with dashes)</option>
+              <option value="compact">Compact (no dashes)</option>
+              <option value="uppercase">Uppercase</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Output</label>
+            <textarea id="uuidOutput" readonly style="min-height: 100px;"></textarea>
+          </div>
+          <div class="btn-group">
+            <button id="generateUUID" class="btn btn--primary">Generate</button>
+            <button id="copyUUID" class="btn">📋 Copy</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card__header">Random Numbers</h3>
+          <div class="form-group">
+            <label class="form-label">Minimum</label>
+            <input type="number" id="numMin" value="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Maximum</label>
+            <input type="number" id="numMax" value="100">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Quantity</label>
+            <input type="number" id="numQuantity" value="10" min="1" max="10000">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Output</label>
+            <textarea id="numberOutput" readonly style="min-height: 100px;"></textarea>
+          </div>
+          <div class="btn-group">
+            <button id="generateNumbers" class="btn btn--primary">Generate</button>
+            <button id="copyNumbers" class="btn">📋 Copy</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card__header">Random Bytes</h3>
+          <div class="form-group">
+            <label class="form-label">Number of Bytes</label>
+            <input type="number" id="bytesCount" value="32" min="1" max="1024">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Output Format</label>
+            <select id="bytesFormat">
+              <option value="hex">Hexadecimal</option>
+              <option value="base64">Base64</option>
+              <option value="decimal">Decimal (comma-separated)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Output</label>
+            <textarea id="bytesOutput" readonly style="min-height: 100px;"></textarea>
+          </div>
+          <div class="btn-group">
+            <button id="generateBytes" class="btn btn--primary">Generate</button>
+            <button id="copyBytes" class="btn">📋 Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert--info mt-2">
+        <strong>Cryptographically Secure:</strong> All randomness is generated using the Web Crypto API's crypto.getRandomValues(), which is suitable for cryptographic purposes.
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const charsets = {
+      alphanumeric: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',
+      hex: '0123456789abcdef',
+      alpha: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+      numeric: '0123456789',
+      lowercase: 'abcdefghijklmnopqrstuvwxyz',
+      uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      base64: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    };
+
+    document.getElementById('charsetSelect').addEventListener('change', (e) => {
+      if (e.target.value === 'custom') {
+        document.getElementById('customCharsetGroup').classList.remove('hidden');
+      } else {
+        document.getElementById('customCharsetGroup').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('generateString').addEventListener('click', () => {
+      const length = parseInt(document.getElementById('stringLength').value);
+      const charsetType = document.getElementById('charsetSelect').value;
+
+      let charset;
+      if (charsetType === 'custom') {
+        charset = document.getElementById('customCharset').value;
+        if (!charset) {
+          DevUtils.showToast('Please enter custom characters', 'warning');
+          return;
+        }
+      } else {
+        charset = charsets[charsetType];
+      }
+
+      const result = DevUtils.generateRandomString(length, charset);
+      document.getElementById('stringOutput').value = result;
+    });
+
+    document.getElementById('copyString').addEventListener('click', function() {
+      const value = document.getElementById('stringOutput').value;
+      if (value) DevUtils.copyToClipboard(value, this);
+      else DevUtils.showToast('Generate a string first', 'warning');
+    });
+
+    document.getElementById('generateUUID').addEventListener('click', () => {
+      const quantity = parseInt(document.getElementById('uuidQuantity').value);
+      const format = document.getElementById('uuidFormat').value;
+
+      const uuids = [];
+      for (let i = 0; i < quantity; i++) {
+        let uuid = DevUtils.generateUUID();
+        if (format === 'compact') {
+          uuid = uuid.replace(/-/g, '');
+        } else if (format === 'uppercase') {
+          uuid = uuid.toUpperCase();
+        }
+        uuids.push(uuid);
+      }
+
+      document.getElementById('uuidOutput').value = uuids.join('\n');
+    });
+
+    document.getElementById('copyUUID').addEventListener('click', function() {
+      const value = document.getElementById('uuidOutput').value;
+      if (value) DevUtils.copyToClipboard(value, this);
+      else DevUtils.showToast('Generate UUIDs first', 'warning');
+    });
+
+    document.getElementById('generateNumbers').addEventListener('click', () => {
+      const min = parseInt(document.getElementById('numMin').value);
+      const max = parseInt(document.getElementById('numMax').value);
+      const quantity = parseInt(document.getElementById('numQuantity').value);
+
+      if (min >= max) {
+        DevUtils.showToast('Minimum must be less than maximum', 'error');
+        return;
+      }
+
+      const range = max - min + 1;
+      const numbers = [];
+
+      for (let i = 0; i < quantity; i++) {
+        const randomArray = new Uint32Array(1);
+        crypto.getRandomValues(randomArray);
+        const randomNumber = min + (randomArray[0] % range);
+        numbers.push(randomNumber);
+      }
+
+      document.getElementById('numberOutput').value = numbers.join('\n');
+    });
+
+    document.getElementById('copyNumbers').addEventListener('click', function() {
+      const value = document.getElementById('numberOutput').value;
+      if (value) DevUtils.copyToClipboard(value, this);
+      else DevUtils.showToast('Generate numbers first', 'warning');
+    });
+
+    document.getElementById('generateBytes').addEventListener('click', () => {
+      const count = parseInt(document.getElementById('bytesCount').value);
+      const format = document.getElementById('bytesFormat').value;
+
+      const bytes = new Uint8Array(count);
+      crypto.getRandomValues(bytes);
+
+      let output;
+      if (format === 'hex') {
+        output = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+      } else if (format === 'base64') {
+        const binary = String.fromCharCode.apply(null, bytes);
+        output = btoa(binary);
+      } else if (format === 'decimal') {
+        output = Array.from(bytes).join(', ');
+      }
+
+      document.getElementById('bytesOutput').value = output;
+    });
+
+    document.getElementById('copyBytes').addEventListener('click', function() {
+      const value = document.getElementById('bytesOutput').value;
+      if (value) DevUtils.copyToClipboard(value, this);
+      else DevUtils.showToast('Generate bytes first', 'warning');
+    });
+
+    document.getElementById('generateString').click();
+    document.getElementById('generateUUID').click();
+  </script>
+</body>
+</html>

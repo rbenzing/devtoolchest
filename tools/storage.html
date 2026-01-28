@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Storage Inspector | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Web Storage Inspector</h2>
+        <p class="tool-info__description">
+          View, edit, and export localStorage and sessionStorage data.
+        </p>
+      </div>
+
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <button id="localStorageBtn" class="btn btn--primary">localStorage</button>
+          <button id="sessionStorageBtn" class="btn">sessionStorage</button>
+        </div>
+        <div class="toolbar__group">
+          <button id="refreshBtn" class="btn btn--small">🔄 Refresh</button>
+          <button id="clearAllBtn" class="btn btn--small">Clear All</button>
+          <button id="exportBtn" class="btn btn--small">💾 Export JSON</button>
+        </div>
+      </div>
+
+      <div class="card mb-2">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md);">
+          <h3 style="margin: 0;">Add New Item</h3>
+        </div>
+        <div style="display: flex; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+          <input type="text" id="newKey" placeholder="Key" style="flex: 1;">
+          <input type="text" id="newValue" placeholder="Value" style="flex: 2;">
+          <button id="addBtn" class="btn btn--primary btn--small">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md);">
+          <h3 style="margin: 0;" id="storageTitle">localStorage Items</h3>
+          <span id="itemCount" class="badge">0 items</span>
+        </div>
+        <div id="storageItems"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    let currentStorage = 'local';
+
+    function getStorage() {
+      return currentStorage === 'local' ? localStorage : sessionStorage;
+    }
+
+    function loadItems() {
+      const storage = getStorage();
+      const items = [];
+
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        items.push({ key, value: storage.getItem(key) });
+      }
+
+      items.sort((a, b) => a.key.localeCompare(b.key));
+
+      displayItems(items);
+      document.getElementById('itemCount').textContent = items.length + ' item' + (items.length !== 1 ? 's' : '');
+    }
+
+    function displayItems(items) {
+      const container = document.getElementById('storageItems');
+
+      if (items.length === 0) {
+        container.innerHTML = '<div style="text-align: center; color: var(--text-tertiary); padding: var(--space-xl);">No items in storage</div>';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>Key</th><th>Value</th><th style="width: 80px;">Actions</th></tr></thead><tbody>';
+
+      items.forEach(item => {
+        const escapedKey = item.key.replace(/'/g, "\\'");
+        html += `
+          <tr>
+            <td><code>${escapeHtml(item.key)}</code></td>
+            <td><div style="max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(item.value)}</div></td>
+            <td>
+              <button class="btn btn--small" onclick="editItem('${escapedKey}')">Edit</button>
+              <button class="btn btn--small" onclick="deleteItem('${escapedKey}')">✕</button>
+            </td>
+          </tr>
+        `;
+      });
+
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    window.editItem = function(key) {
+      const storage = getStorage();
+      const value = storage.getItem(key);
+      const newValue = prompt('Edit value for "' + key + '":', value);
+      if (newValue !== null) {
+        storage.setItem(key, newValue);
+        loadItems();
+        DevUtils.showToast('Item updated', 'success');
+      }
+    };
+
+    window.deleteItem = function(key) {
+      if (confirm('Delete "' + key + '"?')) {
+        getStorage().removeItem(key);
+        loadItems();
+        DevUtils.showToast('Item deleted', 'success');
+      }
+    };
+
+    document.getElementById('localStorageBtn').addEventListener('click', () => {
+      currentStorage = 'local';
+      document.getElementById('localStorageBtn').classList.add('btn--primary');
+      document.getElementById('sessionStorageBtn').classList.remove('btn--primary');
+      document.getElementById('storageTitle').textContent = 'localStorage Items';
+      loadItems();
+    });
+
+    document.getElementById('sessionStorageBtn').addEventListener('click', () => {
+      currentStorage = 'session';
+      document.getElementById('sessionStorageBtn').classList.add('btn--primary');
+      document.getElementById('localStorageBtn').classList.remove('btn--primary');
+      document.getElementById('storageTitle').textContent = 'sessionStorage Items';
+      loadItems();
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      loadItems();
+      DevUtils.showToast('Refreshed', 'success');
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      if (confirm('Clear all items from ' + currentStorage + 'Storage?')) {
+        getStorage().clear();
+        loadItems();
+        DevUtils.showToast('All items cleared', 'success');
+      }
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const storage = getStorage();
+      const data = {};
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        data[key] = storage.getItem(key);
+      }
+      const json = JSON.stringify(data, null, 2);
+      DevUtils.downloadFile(json, currentStorage + 'Storage.json', 'application/json');
+    });
+
+    document.getElementById('addBtn').addEventListener('click', () => {
+      const key = document.getElementById('newKey').value.trim();
+      const value = document.getElementById('newValue').value;
+
+      if (!key) {
+        DevUtils.showToast('Please enter a key', 'warning');
+        return;
+      }
+
+      getStorage().setItem(key, value);
+      document.getElementById('newKey').value = '';
+      document.getElementById('newValue').value = '';
+      loadItems();
+      DevUtils.showToast('Item added', 'success');
+    });
+
+    loadItems();
+  </script>
+</body>
+</html>

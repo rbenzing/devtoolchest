@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A beautiful collection of developer tools - offline, dependency-free, copy-paste friendly">
+  <title>🧰 Developer Tool Chest</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1 class="app-header__title">
+        🧰 DevToolChest
+      </h1>
+      <nav class="app-header__nav">
+        <a href="https://github.com/rbenzing/devtoolchest" target="_blank" class="btn btn--small">
+          GitHub
+        </a>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Hero Section -->
+      <div class="tool-info mb-3">
+        <h2 class="tool-info__title mb-1">Welcome to Your Developer Toolchest</h2>
+        <p class="tool-info__description mb-0">
+          A curated collection of 25+ essential developer tools. Offline-capable, zero dependencies,
+          keyboard-first design. Think CyberChef meets DevTools meets Notepad++ utilities.
+        </p>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-box__icon">🔍</span>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Search tools... (press '/' to focus)"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="toolbar__group">
+          <select id="categoryFilter" class="btn">
+            <option value="">All Categories</option>
+            <option value="Encoding & Crypto">Encoding & Crypto</option>
+            <option value="Data & Formatting">Data & Formatting</option>
+            <option value="Web & Network">Web & Network</option>
+            <option value="Math & Logic">Math & Logic</option>
+            <option value="Code & Productivity">Code & Productivity</option>
+          </select>
+
+          <button id="featuredFilter" class="btn" data-active="false">
+            ⭐ Featured Only
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats Bar -->
+      <div class="mb-2" style="color: var(--text-secondary); font-size: var(--font-size-sm);">
+        <span id="statsDisplay">Showing <strong>25</strong> tools</span>
+      </div>
+
+      <!-- Tools Grid -->
+      <div id="toolsGrid" class="grid grid--3">
+        <!-- Tools will be dynamically inserted here -->
+      </div>
+
+      <!-- No Results Message -->
+      <div id="noResults" class="alert alert--info hidden">
+        <strong>No tools found</strong> matching your search criteria. Try a different search term or category.
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer style="text-align: center; padding: var(--space-xl); color: var(--text-tertiary); font-size: var(--font-size-sm);">
+      <p>
+        Built with ❤️ for developers |
+        <a href="https://github.com/rbenzing/devtoolchest">GitHub</a> |
+        No tracking, no analytics, no BS
+      </p>
+    </footer>
+  </div>
+
+  <!-- Load Tools Data -->
+  <script src="js/tools.js"></script>
+
+  <!-- Main App Script -->
+  <script>
+    // ============================================
+    // DevToolChest - Main Application
+    // ============================================
+
+    const state = {
+      searchQuery: '',
+      selectedCategory: '',
+      featuredOnly: false,
+      allTools: TOOLS
+    };
+
+    // ============================================
+    // Render Functions
+    // ============================================
+
+    function renderToolCard(tool) {
+      const featuredBadge = tool.featured
+        ? '<span class="badge badge--primary">⭐ Featured</span>'
+        : '';
+
+      return `
+        <a href="${tool.path}" class="card" style="text-decoration: none; display: block; transition: transform var(--transition-fast), box-shadow var(--transition-fast);"
+           onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'"
+           onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: var(--space-sm);">
+              <h3 class="card__header mb-0" style="border: none; padding: 0;">
+                ${tool.name}
+              </h3>
+              ${featuredBadge}
+            </div>
+
+            <p style="color: var(--text-secondary); margin-bottom: var(--space-md); font-size: var(--font-size-sm);">
+              ${tool.description}
+            </p>
+
+            <div style="display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-sm);">
+              ${tool.tags.slice(0, 3).map(tag =>
+                `<span class="badge">${tag}</span>`
+              ).join('')}
+            </div>
+
+            <div style="font-size: var(--font-size-xs); color: var(--text-tertiary);">
+              ${tool.category}
+            </div>
+          </div>
+        </a>
+      `;
+    }
+
+    function renderTools() {
+      const filtered = filterTools();
+      const grid = document.getElementById('toolsGrid');
+      const noResults = document.getElementById('noResults');
+      const statsDisplay = document.getElementById('statsDisplay');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        noResults.classList.remove('hidden');
+        statsDisplay.innerHTML = 'No tools found';
+      } else {
+        noResults.classList.add('hidden');
+        grid.innerHTML = filtered.map(tool => renderToolCard(tool)).join('');
+
+        const categoryText = state.selectedCategory ? ` in ${state.selectedCategory}` : '';
+        const featuredText = state.featuredOnly ? ' (Featured)' : '';
+        statsDisplay.innerHTML = `Showing <strong>${filtered.length}</strong> tool${filtered.length !== 1 ? 's' : ''}${categoryText}${featuredText}`;
+      }
+    }
+
+    // ============================================
+    // Filter Functions
+    // ============================================
+
+    function filterTools() {
+      return state.allTools.filter(tool => {
+        // Category filter
+        if (state.selectedCategory && tool.category !== state.selectedCategory) {
+          return false;
+        }
+
+        // Featured filter
+        if (state.featuredOnly && !tool.featured) {
+          return false;
+        }
+
+        // Search filter
+        if (state.searchQuery) {
+          const query = state.searchQuery.toLowerCase();
+          const searchableText = [
+            tool.name,
+            tool.description,
+            tool.category,
+            ...tool.tags
+          ].join(' ').toLowerCase();
+
+          return searchableText.includes(query);
+        }
+
+        return true;
+      });
+    }
+
+    // ============================================
+    // Event Handlers
+    // ============================================
+
+    function setupEventListeners() {
+      // Search input
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderTools();
+      });
+
+      // Keyboard shortcut: '/' to focus search
+      document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement !== searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+        }
+
+        // ESC to clear search
+        if (e.key === 'Escape' && document.activeElement === searchInput) {
+          searchInput.value = '';
+          state.searchQuery = '';
+          renderTools();
+        }
+      });
+
+      // Category filter
+      const categoryFilter = document.getElementById('categoryFilter');
+      categoryFilter.addEventListener('change', (e) => {
+        state.selectedCategory = e.target.value;
+        renderTools();
+      });
+
+      // Featured filter toggle
+      const featuredFilter = document.getElementById('featuredFilter');
+      featuredFilter.addEventListener('click', () => {
+        state.featuredOnly = !state.featuredOnly;
+        featuredFilter.dataset.active = state.featuredOnly;
+
+        if (state.featuredOnly) {
+          featuredFilter.classList.add('btn--primary');
+        } else {
+          featuredFilter.classList.remove('btn--primary');
+        }
+
+        renderTools();
+      });
+    }
+
+    // ============================================
+    // Initialization
+    // ============================================
+
+    function init() {
+      setupEventListeners();
+      renderTools();
+
+      // Focus search on load
+      document.getElementById('searchInput').focus();
+    }
+
+    // Run on DOM ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+
+    // ============================================
+    // Utility: Stats
+    // ============================================
+
+    console.log(`
+  ╔══════════════════════════════════════════╗
+  ║        DevToolChest Loaded! 🧰          ║
+  ╠══════════════════════════════════════════╣
+  ║  Total Tools: ${TOOLS.length}                        ║
+  ║  Featured: ${TOOLS.filter(t => t.featured).length}                           ║
+  ║  Categories: ${new Set(TOOLS.map(t => t.category)).size}                          ║
+  ╚══════════════════════════════════════════╝
+    `);
+  </script>
+</body>
+</html>

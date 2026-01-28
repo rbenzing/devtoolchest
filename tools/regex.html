@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Regex Tester & Explainer | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .match-highlight {
+      background-color: rgba(88, 166, 255, 0.3);
+      border-bottom: 2px solid var(--accent-primary);
+      padding: 2px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+      <nav class="app-header__nav">
+        <span class="badge badge--primary">⭐ Featured</span>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Regex Tester & Explainer</h2>
+        <p class="tool-info__description">
+          Test regular expressions with live match highlighting and capture group display.
+        </p>
+      </div>
+
+      <div class="single-pane mb-2">
+        <div class="form-group">
+          <label class="form-label">Regular Expression</label>
+          <input
+            type="text"
+            id="regexInput"
+            placeholder="Enter regex pattern (e.g., \d{3}-\d{3}-\d{4})"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Flags</label>
+          <div style="display: flex; gap: var(--space-md); flex-wrap: wrap;">
+            <label style="display: flex; align-items: center; gap: var(--space-xs); cursor: pointer;">
+              <input type="checkbox" id="flagG" checked> <span>g (global)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: var(--space-xs); cursor: pointer;">
+              <input type="checkbox" id="flagI"> <span>i (case insensitive)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: var(--space-xs); cursor: pointer;">
+              <input type="checkbox" id="flagM"> <span>m (multiline)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: var(--space-xs); cursor: pointer;">
+              <input type="checkbox" id="flagS"> <span>s (dotAll)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-pane mb-2">
+        <div class="pane">
+          <div class="pane__header">
+            Test String
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="testString"
+              class="full-height"
+              placeholder="Enter test string..."
+              spellcheck="false"
+              style="border: none; border-radius: 0; min-height: 200px;"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane__header">
+            Highlighted Matches
+            <span id="matchCount" style="float: right;"></span>
+          </div>
+          <div class="pane__content" style="padding: var(--space-md); overflow: auto; background-color: var(--bg-primary);">
+            <div id="highlightedOutput" style="font-family: var(--font-mono); font-size: var(--font-size-sm); white-space: pre-wrap; word-wrap: break-word;">
+              Matches will be highlighted here
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="matchesSection" class="hidden">
+        <div class="card">
+          <h3 class="card__header">Matches & Capture Groups</h3>
+          <div id="matchesList"></div>
+        </div>
+      </div>
+
+      <div class="card mt-2">
+        <h3 class="card__header">Quick Reference</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); font-size: var(--font-size-sm);">
+          <div>
+            <strong>\d</strong> - Digit (0-9)<br>
+            <strong>\w</strong> - Word character<br>
+            <strong>\s</strong> - Whitespace<br>
+            <strong>.</strong> - Any character
+          </div>
+          <div>
+            <strong>^</strong> - Start of string<br>
+            <strong>$</strong> - End of string<br>
+            <strong>*</strong> - 0 or more<br>
+            <strong>+</strong> - 1 or more
+          </div>
+          <div>
+            <strong>?</strong> - 0 or 1<br>
+            <strong>{n}</strong> - Exactly n<br>
+            <strong>{n,}</strong> - n or more<br>
+            <strong>{n,m}</strong> - Between n and m
+          </div>
+          <div>
+            <strong>[abc]</strong> - Any of a, b, c<br>
+            <strong>[^abc]</strong> - Not a, b, c<br>
+            <strong>(abc)</strong> - Capture group<br>
+            <strong>(?:abc)</strong> - Non-capture group
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const regexInput = document.getElementById('regexInput');
+    const testString = document.getElementById('testString');
+    const highlightedOutput = document.getElementById('highlightedOutput');
+    const matchCount = document.getElementById('matchCount');
+    const matchesList = document.getElementById('matchesList');
+    const matchesSection = document.getElementById('matchesSection');
+
+    const flagG = document.getElementById('flagG');
+    const flagI = document.getElementById('flagI');
+    const flagM = document.getElementById('flagM');
+    const flagS = document.getElementById('flagS');
+
+    function testRegex() {
+      const pattern = regexInput.value;
+      const text = testString.value;
+
+      if (!pattern) {
+        highlightedOutput.textContent = 'Enter a regex pattern above';
+        matchesSection.classList.add('hidden');
+        matchCount.textContent = '';
+        return;
+      }
+
+      if (!text) {
+        highlightedOutput.textContent = 'Enter test string';
+        matchesSection.classList.add('hidden');
+        matchCount.textContent = '';
+        return;
+      }
+
+      try {
+        let flags = '';
+        if (flagG.checked) flags += 'g';
+        if (flagI.checked) flags += 'i';
+        if (flagM.checked) flags += 'm';
+        if (flagS.checked) flags += 's';
+
+        const regex = new RegExp(pattern, flags);
+        const matches = [...text.matchAll(regex)];
+
+        if (matches.length === 0) {
+          highlightedOutput.innerHTML = escapeHtml(text);
+          matchCount.innerHTML = '<span class="badge">0 matches</span>';
+          matchesSection.classList.add('hidden');
+          return;
+        }
+
+        let highlighted = '';
+        let lastIndex = 0;
+
+        matches.forEach((match, i) => {
+          highlighted += escapeHtml(text.substring(lastIndex, match.index));
+          highlighted += '<span class="match-highlight">' + escapeHtml(match[0]) + '</span>';
+          lastIndex = match.index + match[0].length;
+        });
+
+        highlighted += escapeHtml(text.substring(lastIndex));
+        highlightedOutput.innerHTML = highlighted;
+
+        matchCount.innerHTML = `<span class="badge badge--success">${matches.length} match${matches.length !== 1 ? 'es' : ''}</span>`;
+
+        let matchesHtml = '';
+        matches.forEach((match, i) => {
+          matchesHtml += `
+            <div style="margin-bottom: var(--space-lg); padding: var(--space-md); background-color: var(--bg-tertiary); border-radius: 4px;">
+              <div style="margin-bottom: var(--space-sm);">
+                <strong style="color: var(--accent-primary);">Match ${i + 1}</strong>
+                <span style="float: right; color: var(--text-tertiary); font-size: var(--font-size-sm);">Index: ${match.index}</span>
+              </div>
+              <div class="code-block" style="margin-bottom: var(--space-sm);">${escapeHtml(match[0])}</div>
+              ${match.length > 1 ? renderCaptureGroups(match) : ''}
+            </div>
+          `;
+        });
+
+        matchesList.innerHTML = matchesHtml;
+        matchesSection.classList.remove('hidden');
+
+      } catch (error) {
+        highlightedOutput.innerHTML = `<div class="alert alert--error">Invalid regex: ${error.message}</div>`;
+        matchesSection.classList.add('hidden');
+        matchCount.textContent = '';
+      }
+    }
+
+    function renderCaptureGroups(match) {
+      let html = '<div style="margin-top: var(--space-sm);"><strong style="color: var(--text-secondary); font-size: var(--font-size-sm);">Capture Groups:</strong><div style="margin-top: var(--space-xs);">';
+
+      for (let i = 1; i < match.length; i++) {
+        html += `
+          <div style="display: flex; gap: var(--space-sm); margin-top: var(--space-xs); font-size: var(--font-size-sm);">
+            <span class="badge">Group ${i}</span>
+            <code style="flex: 1;">${match[i] !== undefined ? escapeHtml(match[i]) : '(no capture)'}</code>
+          </div>
+        `;
+      }
+
+      html += '</div></div>';
+      return html;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    const debouncedTest = DevUtils.debounce(testRegex, 300);
+
+    regexInput.addEventListener('input', debouncedTest);
+    testString.addEventListener('input', debouncedTest);
+    flagG.addEventListener('change', testRegex);
+    flagI.addEventListener('change', testRegex);
+    flagM.addEventListener('change', testRegex);
+    flagS.addEventListener('change', testRegex);
+
+    regexInput.focus();
+  </script>
+</body>
+</html>

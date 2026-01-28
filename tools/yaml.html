@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YAML ↔ JSON Converter | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">YAML ↔ JSON Converter</h2>
+        <p class="tool-info__description">
+          Convert between YAML and JSON formats. Supports basic YAML subset (strings, numbers, booleans, arrays, objects).
+        </p>
+      </div>
+
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <button id="yamlToJsonBtn" class="btn btn--primary">YAML → JSON</button>
+          <button id="jsonToYamlBtn" class="btn">JSON → YAML</button>
+        </div>
+        <div class="toolbar__group">
+          <button id="convertBtn" class="btn btn--primary">Convert</button>
+        </div>
+      </div>
+
+      <div class="two-pane">
+        <div class="pane">
+          <div class="pane__header">
+            <span id="inputLabel">YAML Input</span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="inputText"
+              class="full-height"
+              placeholder="name: John Doe&#10;age: 30&#10;active: true"
+              spellcheck="false"
+              style="border: none; border-radius: 0;"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="clearInputBtn" class="btn btn--small">Clear</button>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane__header">
+            <span id="outputLabel">JSON Output</span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="outputText"
+              class="full-height"
+              placeholder="Converted result will appear here..."
+              readonly
+              style="border: none; border-radius: 0; background-color: var(--bg-primary);"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="copyBtn" class="btn btn--primary btn--small">📋 Copy</button>
+            <button id="downloadBtn" class="btn btn--small">💾 Download</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert--info mt-2">
+        <strong>Note:</strong> This converter supports basic YAML features. Complex YAML features like anchors, aliases, and multi-line strings may not be fully supported.
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const yamlToJsonBtn = document.getElementById('yamlToJsonBtn');
+    const jsonToYamlBtn = document.getElementById('jsonToYamlBtn');
+    const inputLabel = document.getElementById('inputLabel');
+    const outputLabel = document.getElementById('outputLabel');
+
+    let mode = 'yamlToJson';
+
+    yamlToJsonBtn.addEventListener('click', () => {
+      mode = 'yamlToJson';
+      yamlToJsonBtn.classList.add('btn--primary');
+      jsonToYamlBtn.classList.remove('btn--primary');
+      inputLabel.textContent = 'YAML Input';
+      outputLabel.textContent = 'JSON Output';
+      inputText.value = '';
+      outputText.value = '';
+    });
+
+    jsonToYamlBtn.addEventListener('click', () => {
+      mode = 'jsonToYaml';
+      jsonToYamlBtn.classList.add('btn--primary');
+      yamlToJsonBtn.classList.remove('btn--primary');
+      inputLabel.textContent = 'JSON Input';
+      outputLabel.textContent = 'YAML Output';
+      inputText.value = '';
+      outputText.value = '';
+    });
+
+    function parseYaml(yamlStr) {
+      const lines = yamlStr.split('\n').filter(line => line.trim() && !line.trim().startsWith('#'));
+      const result = {};
+      let currentObj = result;
+      const stack = [{ obj: result, indent: -1 }];
+
+      for (const line of lines) {
+        const indent = line.search(/\S/);
+        const trimmed = line.trim();
+
+        while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
+          stack.pop();
+        }
+
+        currentObj = stack[stack.length - 1].obj;
+
+        if (trimmed.startsWith('- ')) {
+          const value = parseValue(trimmed.substring(2).trim());
+          if (!Array.isArray(currentObj)) {
+            const arr = [];
+            const parent = stack[stack.length - 2]?.obj;
+            if (parent) {
+              const keys = Object.keys(parent);
+              const lastKey = keys[keys.length - 1];
+              parent[lastKey] = arr;
+              currentObj = arr;
+            }
+          }
+          if (Array.isArray(currentObj)) {
+            currentObj.push(value);
+          }
+        } else if (trimmed.includes(':')) {
+          const colonIndex = trimmed.indexOf(':');
+          const key = trimmed.substring(0, colonIndex).trim();
+          let value = trimmed.substring(colonIndex + 1).trim();
+
+          if (!value || value === '') {
+            currentObj[key] = {};
+            stack.push({ obj: currentObj[key], indent });
+          } else {
+            currentObj[key] = parseValue(value);
+          }
+        }
+      }
+
+      return result;
+    }
+
+    function parseValue(str) {
+      if (str === 'true') return true;
+      if (str === 'false') return false;
+      if (str === 'null') return null;
+      if (!isNaN(str) && str.trim() !== '') return Number(str);
+      if ((str.startsWith('"') && str.endsWith('"')) || (str.startsWith("'") && str.endsWith("'"))) {
+        return str.slice(1, -1);
+      }
+      return str;
+    }
+
+    function jsonToYaml(obj, indent = 0) {
+      const spaces = '  '.repeat(indent);
+      let yaml = '';
+
+      if (Array.isArray(obj)) {
+        obj.forEach(item => {
+          if (typeof item === 'object' && item !== null) {
+            yaml += spaces + '-\n';
+            yaml += jsonToYaml(item, indent + 1);
+          } else {
+            yaml += spaces + '- ' + formatValue(item) + '\n';
+          }
+        });
+      } else if (typeof obj === 'object' && obj !== null) {
+        Object.keys(obj).forEach(key => {
+          const value = obj[key];
+          if (typeof value === 'object' && value !== null) {
+            yaml += spaces + key + ':\n';
+            yaml += jsonToYaml(value, indent + 1);
+          } else {
+            yaml += spaces + key + ': ' + formatValue(value) + '\n';
+          }
+        });
+      }
+
+      return yaml;
+    }
+
+    function formatValue(value) {
+      if (value === null) return 'null';
+      if (typeof value === 'boolean') return value.toString();
+      if (typeof value === 'number') return value.toString();
+      if (typeof value === 'string') {
+        if (value.includes(':') || value.includes('#') || value.includes('\n')) {
+          return '"' + value.replace(/"/g, '\\"') + '"';
+        }
+        return value;
+      }
+      return String(value);
+    }
+
+    document.getElementById('convertBtn').addEventListener('click', () => {
+      const input = inputText.value.trim();
+
+      if (!input) {
+        DevUtils.showToast('Please enter data to convert', 'warning');
+        return;
+      }
+
+      try {
+        let result;
+        if (mode === 'yamlToJson') {
+          const parsed = parseYaml(input);
+          result = JSON.stringify(parsed, null, 2);
+        } else {
+          const parsed = JSON.parse(input);
+          result = jsonToYaml(parsed);
+        }
+        outputText.value = result;
+        DevUtils.showToast('Conversion successful', 'success');
+      } catch (error) {
+        DevUtils.showToast('Conversion error: ' + error.message, 'error');
+        outputText.value = '';
+      }
+    });
+
+    document.getElementById('clearInputBtn').addEventListener('click', () => {
+      inputText.value = '';
+      outputText.value = '';
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      if (outputText.value) {
+        DevUtils.copyToClipboard(outputText.value, this);
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (outputText.value) {
+        const ext = mode === 'yamlToJson' ? 'json' : 'yaml';
+        const mime = mode === 'yamlToJson' ? 'application/json' : 'text/yaml';
+        DevUtils.downloadFile(outputText.value, `converted.${ext}`, mime);
+      } else {
+        DevUtils.showToast('Nothing to download', 'warning');
+      }
+    });
+
+    inputText.focus();
+  </script>
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>URL Parser & Builder | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">URL Parser & Builder</h2>
+        <p class="tool-info__description">
+          Parse URLs into components, edit query parameters, and rebuild URLs.
+        </p>
+      </div>
+
+      <div class="single-pane mb-2">
+        <div class="form-group">
+          <label class="form-label">URL</label>
+          <input
+            type="text"
+            id="urlInput"
+            placeholder="https://example.com:8080/path?key=value&foo=bar#section"
+            autocomplete="off"
+          >
+        </div>
+        <button id="parseBtn" class="btn btn--primary">Parse URL</button>
+      </div>
+
+      <div id="parseResults" class="hidden">
+        <div class="grid grid--2 mb-2">
+          <div class="card">
+            <h3 class="card__header">URL Components</h3>
+            <div class="form-group">
+              <label class="form-label">Protocol</label>
+              <input type="text" id="protocol" class="url-part">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Host</label>
+              <input type="text" id="host" class="url-part">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Port</label>
+              <input type="text" id="port" class="url-part">
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">Path</label>
+              <input type="text" id="pathname" class="url-part">
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card__header">Additional</h3>
+            <div class="form-group">
+              <label class="form-label">Username</label>
+              <input type="text" id="username" class="url-part">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="text" id="password" class="url-part">
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">Hash</label>
+              <input type="text" id="hash" class="url-part">
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-2">
+          <h3 class="card__header">Query Parameters</h3>
+          <div id="queryParams"></div>
+          <button id="addParamBtn" class="btn btn--small mt-2">+ Add Parameter</button>
+        </div>
+
+        <div class="card">
+          <h3 class="card__header">Rebuilt URL</h3>
+          <div class="form-group mb-0">
+            <textarea id="rebuiltUrl" readonly style="min-height: 80px;"></textarea>
+            <button id="copyUrlBtn" class="btn btn--primary btn--small mt-2">📋 Copy URL</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const urlInput = document.getElementById('urlInput');
+    const parseResults = document.getElementById('parseResults');
+    const queryParams = document.getElementById('queryParams');
+    const rebuiltUrl = document.getElementById('rebuiltUrl');
+
+    let urlObj = null;
+    let params = [];
+
+    document.getElementById('parseBtn').addEventListener('click', () => {
+      const urlString = urlInput.value.trim();
+
+      if (!urlString) {
+        DevUtils.showToast('Please enter a URL', 'warning');
+        return;
+      }
+
+      try {
+        urlObj = new URL(urlString);
+        displayParsedUrl(urlObj);
+        parseResults.classList.remove('hidden');
+        DevUtils.showToast('URL parsed successfully', 'success');
+      } catch (error) {
+        DevUtils.showToast('Invalid URL: ' + error.message, 'error');
+      }
+    });
+
+    function displayParsedUrl(url) {
+      document.getElementById('protocol').value = url.protocol.replace(':', '');
+      document.getElementById('host').value = url.hostname;
+      document.getElementById('port').value = url.port;
+      document.getElementById('pathname').value = url.pathname;
+      document.getElementById('username').value = url.username;
+      document.getElementById('password').value = url.password;
+      document.getElementById('hash').value = url.hash;
+
+      params = [];
+      url.searchParams.forEach((value, key) => {
+        params.push({ key, value });
+      });
+
+      renderParams();
+      rebuildUrl();
+    }
+
+    function renderParams() {
+      if (params.length === 0) {
+        queryParams.innerHTML = '<div style="color: var(--text-tertiary); font-size: var(--font-size-sm);">No query parameters</div>';
+        return;
+      }
+
+      let html = '';
+      params.forEach((param, index) => {
+        html += `
+          <div style="display: flex; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+            <input type="text" placeholder="key" value="${param.key}" class="param-key" data-index="${index}" style="flex: 1;">
+            <input type="text" placeholder="value" value="${param.value}" class="param-value" data-index="${index}" style="flex: 1;">
+            <button class="btn btn--small remove-param-btn" data-index="${index}">✕</button>
+          </div>
+        `;
+      });
+
+      queryParams.innerHTML = html;
+
+      document.querySelectorAll('.param-key, .param-value').forEach(input => {
+        input.addEventListener('input', handleParamChange);
+      });
+
+      document.querySelectorAll('.remove-param-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          params.splice(parseInt(this.dataset.index), 1);
+          renderParams();
+          rebuildUrl();
+        });
+      });
+    }
+
+    function handleParamChange(e) {
+      const index = parseInt(e.target.dataset.index);
+      if (e.target.classList.contains('param-key')) {
+        params[index].key = e.target.value;
+      } else {
+        params[index].value = e.target.value;
+      }
+      rebuildUrl();
+    }
+
+    document.getElementById('addParamBtn').addEventListener('click', () => {
+      params.push({ key: '', value: '' });
+      renderParams();
+      rebuildUrl();
+    });
+
+    document.querySelectorAll('.url-part').forEach(input => {
+      input.addEventListener('input', rebuildUrl);
+    });
+
+    function rebuildUrl() {
+      try {
+        const protocol = document.getElementById('protocol').value || 'https';
+        const host = document.getElementById('host').value || 'example.com';
+        const port = document.getElementById('port').value;
+        const pathname = document.getElementById('pathname').value || '/';
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const hash = document.getElementById('hash').value;
+
+        let url = `${protocol}://`;
+
+        if (username) {
+          url += username;
+          if (password) url += ':' + password;
+          url += '@';
+        }
+
+        url += host;
+        if (port) url += ':' + port;
+        url += pathname;
+
+        if (params.length > 0 && params.some(p => p.key)) {
+          url += '?';
+          url += params
+            .filter(p => p.key)
+            .map(p => `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`)
+            .join('&');
+        }
+
+        if (hash) {
+          url += hash.startsWith('#') ? hash : '#' + hash;
+        }
+
+        rebuiltUrl.value = url;
+      } catch (error) {
+        rebuiltUrl.value = 'Error building URL';
+      }
+    }
+
+    document.getElementById('copyUrlBtn').addEventListener('click', function() {
+      if (rebuiltUrl.value) {
+        DevUtils.copyToClipboard(rebuiltUrl.value, this);
+      }
+    });
+
+    urlInput.focus();
+  </script>
+</body>
+</html>

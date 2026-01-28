@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Mock Generator | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">API Mock Generator</h2>
+        <p class="tool-info__description">
+          Generate fake JSON data for API mocking and testing with customizable schemas.
+        </p>
+      </div>
+
+      <div class="single-pane mb-2">
+        <div class="form-group">
+          <label class="form-label">Data Type</label>
+          <select id="dataType" class="btn" style="width: 100%;">
+            <option value="user">User Profile</option>
+            <option value="product">Product</option>
+            <option value="post">Blog Post</option>
+            <option value="comment">Comment</option>
+            <option value="custom">Custom JSON</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Number of Items</label>
+          <input type="number" id="itemCount" value="5" min="1" max="100">
+        </div>
+
+        <div class="form-group hidden" id="customSchemaGroup">
+          <label class="form-label">Custom JSON Schema</label>
+          <textarea id="customSchema" placeholder='{"name": "string", "age": "number"}' style="min-height: 100px;"></textarea>
+        </div>
+
+        <button id="generateBtn" class="btn btn--primary">Generate Mock Data</button>
+      </div>
+
+      <div id="output" class="hidden">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md);">
+            <h3 style="margin: 0;">Generated Data</h3>
+            <div class="btn-group">
+              <button id="copyBtn" class="btn btn--primary btn--small">📋 Copy</button>
+              <button id="downloadBtn" class="btn btn--small">💾 Download</button>
+            </div>
+          </div>
+          <textarea id="jsonOutput" readonly style="min-height: 400px; font-size: var(--font-size-sm);"></textarea>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const firstNames = ['John', 'Jane', 'Alice', 'Bob', 'Charlie', 'Diana', 'Eve', 'Frank'];
+    const lastNames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller'];
+    const productNames = ['Widget', 'Gadget', 'Device', 'Tool', 'Accessory', 'Kit', 'Bundle'];
+    const adjectives = ['Amazing', 'Super', 'Premium', 'Professional', 'Deluxe', 'Ultimate'];
+
+    function randomItem(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateUser() {
+      return {
+        id: DevUtils.generateUUID(),
+        firstName: randomItem(firstNames),
+        lastName: randomItem(lastNames),
+        email: randomItem(firstNames).toLowerCase() + '@example.com',
+        age: randomInt(18, 65),
+        active: Math.random() > 0.3,
+        createdAt: new Date(Date.now() - randomInt(0, 365 * 24 * 60 * 60 * 1000)).toISOString()
+      };
+    }
+
+    function generateProduct() {
+      return {
+        id: DevUtils.generateUUID(),
+        name: randomItem(adjectives) + ' ' + randomItem(productNames),
+        price: (Math.random() * 1000).toFixed(2),
+        stock: randomInt(0, 500),
+        category: randomItem(['Electronics', 'Clothing', 'Books', 'Home', 'Sports']),
+        inStock: Math.random() > 0.2
+      };
+    }
+
+    function generatePost() {
+      return {
+        id: DevUtils.generateUUID(),
+        title: 'Lorem Ipsum Article ' + randomInt(1, 100),
+        author: randomItem(firstNames) + ' ' + randomItem(lastNames),
+        content: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
+        views: randomInt(0, 10000),
+        likes: randomInt(0, 500),
+        publishedAt: new Date(Date.now() - randomInt(0, 90 * 24 * 60 * 60 * 1000)).toISOString()
+      };
+    }
+
+    function generateComment() {
+      return {
+        id: DevUtils.generateUUID(),
+        author: randomItem(firstNames),
+        text: 'This is a sample comment text.',
+        likes: randomInt(0, 100),
+        createdAt: new Date(Date.now() - randomInt(0, 30 * 24 * 60 * 60 * 1000)).toISOString()
+      };
+    }
+
+    document.getElementById('dataType').addEventListener('change', (e) => {
+      if (e.target.value === 'custom') {
+        document.getElementById('customSchemaGroup').classList.remove('hidden');
+      } else {
+        document.getElementById('customSchemaGroup').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('generateBtn').addEventListener('click', () => {
+      const type = document.getElementById('dataType').value;
+      const count = parseInt(document.getElementById('itemCount').value);
+
+      let data = [];
+
+      for (let i = 0; i < count; i++) {
+        switch(type) {
+          case 'user': data.push(generateUser()); break;
+          case 'product': data.push(generateProduct()); break;
+          case 'post': data.push(generatePost()); break;
+          case 'comment': data.push(generateComment()); break;
+          case 'custom':
+            try {
+              const schema = JSON.parse(document.getElementById('customSchema').value);
+              data.push({ ...schema, id: DevUtils.generateUUID() });
+            } catch (e) {
+              DevUtils.showToast('Invalid JSON schema', 'error');
+              return;
+            }
+            break;
+        }
+      }
+
+      const json = JSON.stringify(data, null, 2);
+      document.getElementById('jsonOutput').value = json;
+      document.getElementById('output').classList.remove('hidden');
+      DevUtils.showToast('Mock data generated', 'success');
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      const text = document.getElementById('jsonOutput').value;
+      DevUtils.copyToClipboard(text, this);
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const text = document.getElementById('jsonOutput').value;
+      DevUtils.downloadFile(text, 'mock-data.json', 'application/json');
+    });
+  </script>
+</body>
+</html>

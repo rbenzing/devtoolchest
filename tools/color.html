@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Color Tool | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Color Tool</h2>
+        <p class="tool-info__description">
+          Convert between color formats (HEX, RGB, HSL) and check WCAG contrast ratios.
+        </p>
+      </div>
+
+      <div class="grid grid--2 mb-2">
+        <div class="card">
+          <h3 class="card__header">Color Input</h3>
+          <div class="form-group">
+            <label class="form-label">Color Picker</label>
+            <input type="color" id="colorPicker" value="#3b82f6" style="width: 100%; height: 60px; cursor: pointer;">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label">Or Enter HEX/RGB</label>
+            <input type="text" id="colorInput" placeholder="#3b82f6 or rgb(59, 130, 246)">
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card__header">Color Preview</h3>
+          <div id="colorPreview" style="width: 100%; height: 120px; border-radius: 6px; border: 1px solid var(--border-primary);"></div>
+        </div>
+      </div>
+
+      <div class="card mb-2">
+        <h3 class="card__header">Color Formats</h3>
+        <div class="grid grid--3">
+          <div class="form-group">
+            <label class="form-label">HEX</label>
+            <div style="display: flex; gap: var(--space-sm);">
+              <input type="text" id="hexOutput" readonly style="flex: 1;">
+              <button class="btn btn--small copy-btn" data-target="hexOutput">📋</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">RGB</label>
+            <div style="display: flex; gap: var(--space-sm);">
+              <input type="text" id="rgbOutput" readonly style="flex: 1;">
+              <button class="btn btn--small copy-btn" data-target="rgbOutput">📋</button>
+            </div>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label">HSL</label>
+            <div style="display: flex; gap: var(--space-sm);">
+              <input type="text" id="hslOutput" readonly style="flex: 1;">
+              <button class="btn btn--small copy-btn" data-target="hslOutput">📋</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card__header">WCAG Contrast Checker</h3>
+        <div class="form-group">
+          <label class="form-label">Background Color</label>
+          <input type="color" id="bgColor" value="#ffffff" style="width: 100px; height: 40px;">
+        </div>
+        <div id="contrastResults"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const colorPicker = document.getElementById('colorPicker');
+    const colorInput = document.getElementById('colorInput');
+    const colorPreview = document.getElementById('colorPreview');
+    const hexOutput = document.getElementById('hexOutput');
+    const rgbOutput = document.getElementById('rgbOutput');
+    const hslOutput = document.getElementById('hslOutput');
+    const bgColor = document.getElementById('bgColor');
+
+    function hexToRgb(hex) {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16)
+      } : null;
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255;
+      g /= 255;
+      b /= 255;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h, s, l = (max + min) / 2;
+
+      if (max === min) {
+        h = s = 0;
+      } else {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+        switch (max) {
+          case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+          case g: h = ((b - r) / d + 2) / 6; break;
+          case b: h = ((r - g) / d + 4) / 6; break;
+        }
+      }
+
+      return {
+        h: Math.round(h * 360),
+        s: Math.round(s * 100),
+        l: Math.round(l * 100)
+      };
+    }
+
+    function getLuminance(r, g, b) {
+      const a = [r, g, b].map(v => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+    }
+
+    function getContrast(rgb1, rgb2) {
+      const lum1 = getLuminance(rgb1.r, rgb1.g, rgb1.b);
+      const lum2 = getLuminance(rgb2.r, rgb2.g, rgb2.b);
+      const brightest = Math.max(lum1, lum2);
+      const darkest = Math.min(lum1, lum2);
+      return (brightest + 0.05) / (darkest + 0.05);
+    }
+
+    function updateColor(hex) {
+      colorPicker.value = hex;
+      colorInput.value = hex;
+      colorPreview.style.backgroundColor = hex;
+
+      const rgb = hexToRgb(hex);
+      if (rgb) {
+        hexOutput.value = hex;
+        rgbOutput.value = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+
+        const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+        hslOutput.value = `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;
+
+        updateContrast(hex);
+      }
+    }
+
+    function updateContrast(fgHex) {
+      const fgRgb = hexToRgb(fgHex);
+      const bgRgb = hexToRgb(bgColor.value);
+
+      if (fgRgb && bgRgb) {
+        const contrast = getContrast(fgRgb, bgRgb);
+
+        const aaLargePass = contrast >= 3;
+        const aaNormalPass = contrast >= 4.5;
+        const aaaLargePass = contrast >= 4.5;
+        const aaaNormalPass = contrast >= 7;
+
+        document.getElementById('contrastResults').innerHTML = `
+          <div style="padding: var(--space-md); background-color: var(--bg-tertiary); border-radius: 4px;">
+            <div style="margin-bottom: var(--space-md);">
+              <strong>Contrast Ratio:</strong> <span class="badge badge--primary" style="font-size: var(--font-size-lg);">${contrast.toFixed(2)}:1</span>
+            </div>
+            <div style="display: grid; gap: var(--space-sm); font-size: var(--font-size-sm);">
+              <div style="display: flex; justify-content: space-between;">
+                <span>AA Large Text (3:1)</span>
+                <span class="badge ${aaLargePass ? 'badge--success' : ''}">${aaLargePass ? '✓ Pass' : '✗ Fail'}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span>AA Normal Text (4.5:1)</span>
+                <span class="badge ${aaNormalPass ? 'badge--success' : ''}">${aaNormalPass ? '✓ Pass' : '✗ Fail'}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span>AAA Large Text (4.5:1)</span>
+                <span class="badge ${aaaLargePass ? 'badge--success' : ''}">${aaaLargePass ? '✓ Pass' : '✗ Fail'}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span>AAA Normal Text (7:1)</span>
+                <span class="badge ${aaaNormalPass ? 'badge--success' : ''}">${aaaNormalPass ? '✓ Pass' : '✗ Fail'}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    colorPicker.addEventListener('input', (e) => updateColor(e.target.value));
+
+    colorInput.addEventListener('input', DevUtils.debounce((e) => {
+      const value = e.target.value.trim();
+      if (/^#[0-9A-F]{6}$/i.test(value)) {
+        updateColor(value);
+      } else if (value.startsWith('rgb')) {
+        const match = value.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+        if (match) {
+          const hex = '#' + [1, 2, 3].map(i => parseInt(match[i]).toString(16).padStart(2, '0')).join('');
+          updateColor(hex);
+        }
+      }
+    }, 300));
+
+    bgColor.addEventListener('input', () => updateColor(colorPicker.value));
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const value = document.getElementById(this.dataset.target).value;
+        if (value) DevUtils.copyToClipboard(value, this);
+      });
+    });
+
+    updateColor('#3b82f6');
+  </script>
+</body>
+</html>

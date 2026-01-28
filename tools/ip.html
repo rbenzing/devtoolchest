@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IP Address Calculator | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">IP Address Calculator</h2>
+        <p class="tool-info__description">
+          Calculate CIDR ranges, subnet masks, and network information for IPv4 addresses.
+        </p>
+      </div>
+
+      <div class="single-pane mb-2">
+        <div class="form-group">
+          <label class="form-label">IP Address / CIDR</label>
+          <input
+            type="text"
+            id="ipInput"
+            placeholder="192.168.1.0/24"
+            autocomplete="off"
+          >
+        </div>
+        <button id="calculateBtn" class="btn btn--primary">Calculate</button>
+      </div>
+
+      <div id="results" class="hidden">
+        <div class="grid grid--2">
+          <div class="card">
+            <h3 class="card__header">Network Information</h3>
+            <div style="display: grid; gap: var(--space-sm); font-size: var(--font-size-sm);">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Network Address:</span>
+                <span id="networkAddr" style="font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Broadcast Address:</span>
+                <span id="broadcastAddr" style="font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Subnet Mask:</span>
+                <span id="subnetMask" style="font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Wildcard Mask:</span>
+                <span id="wildcardMask" style="font-weight: 600;"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card__header">Host Information</h3>
+            <div style="display: grid; gap: var(--space-sm); font-size: var(--font-size-sm);">
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Total Hosts:</span>
+                <span id="totalHosts" style="font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Usable Hosts:</span>
+                <span id="usableHosts" style="font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">First Host:</span>
+                <span id="firstHost" style="font-weight: 600;"></span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Last Host:</span>
+                <span id="lastHost" style="font-weight: 600;"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    function ip2int(ip) {
+      return ip.split('.').reduce((int, oct) => (int << 8) + parseInt(oct, 10), 0) >>> 0;
+    }
+
+    function int2ip(int) {
+      return [(int >>> 24) & 0xFF, (int >>> 16) & 0xFF, (int >>> 8) & 0xFF, int & 0xFF].join('.');
+    }
+
+    function calculateNetwork() {
+      const input = document.getElementById('ipInput').value.trim();
+
+      if (!input) {
+        DevUtils.showToast('Please enter an IP address', 'warning');
+        return;
+      }
+
+      const parts = input.split('/');
+      const ip = parts[0];
+      const cidr = parseInt(parts[1]) || 32;
+
+      if (cidr < 0 || cidr > 32) {
+        DevUtils.showToast('CIDR must be between 0 and 32', 'error');
+        return;
+      }
+
+      const mask = (0xFFFFFFFF << (32 - cidr)) >>> 0;
+      const ipInt = ip2int(ip);
+      const networkInt = (ipInt & mask) >>> 0;
+      const broadcastInt = (networkInt | ~mask) >>> 0;
+
+      const totalHosts = Math.pow(2, 32 - cidr);
+      const usableHosts = totalHosts > 2 ? totalHosts - 2 : totalHosts;
+
+      document.getElementById('networkAddr').textContent = int2ip(networkInt);
+      document.getElementById('broadcastAddr').textContent = int2ip(broadcastInt);
+      document.getElementById('subnetMask').textContent = int2ip(mask);
+      document.getElementById('wildcardMask').textContent = int2ip(~mask >>> 0);
+      document.getElementById('totalHosts').textContent = DevUtils.formatNumber(totalHosts);
+      document.getElementById('usableHosts').textContent = DevUtils.formatNumber(usableHosts);
+      document.getElementById('firstHost').textContent = int2ip(networkInt + 1);
+      document.getElementById('lastHost').textContent = int2ip(broadcastInt - 1);
+
+      document.getElementById('results').classList.remove('hidden');
+      DevUtils.showToast('Calculation complete', 'success');
+    }
+
+    document.getElementById('calculateBtn').addEventListener('click', calculateNetwork);
+
+    document.getElementById('ipInput').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') calculateNetwork();
+    });
+
+    document.getElementById('ipInput').focus();
+  </script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTTP Header Builder | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">HTTP Header Builder</h2>
+        <p class="tool-info__description">
+          Build HTTP headers with common presets and export as curl, fetch, or Axios commands.
+        </p>
+      </div>
+
+      <div class="single-pane mb-2">
+        <div class="form-group">
+          <label class="form-label">Preset Headers</label>
+          <select id="preset" class="btn" style="width: 100%;">
+            <option value="">-- Select Preset --</option>
+            <option value="json">JSON API Request</option>
+            <option value="form">Form Data</option>
+            <option value="cors">CORS Headers</option>
+            <option value="auth">Basic Auth</option>
+          </select>
+        </div>
+
+        <h3 style="margin: var(--space-lg) 0 var(--space-md) 0;">Custom Headers</h3>
+        <div id="headers"></div>
+        <button id="addHeaderBtn" class="btn btn--small mt-2">+ Add Header</button>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-md);">
+          <h3 style="margin: 0;">Export As</h3>
+          <select id="exportFormat" class="btn btn--small">
+            <option value="curl">cURL</option>
+            <option value="fetch">JavaScript Fetch</option>
+            <option value="axios">Axios</option>
+            <option value="raw">Raw Headers</option>
+          </select>
+        </div>
+
+        <div class="form-group mb-2">
+          <label class="form-label">URL</label>
+          <input type="text" id="url" placeholder="https://api.example.com/endpoint" value="https://api.example.com/endpoint">
+        </div>
+
+        <textarea id="exportOutput" readonly style="min-height: 200px;"></textarea>
+        <div class="btn-group mt-2">
+          <button id="generateBtn" class="btn btn--primary btn--small">Generate</button>
+          <button id="copyBtn" class="btn btn--small">📋 Copy</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    let headers = [
+      { key: 'Content-Type', value: 'application/json' }
+    ];
+
+    const presets = {
+      json: [
+        { key: 'Content-Type', value: 'application/json' },
+        { key: 'Accept', value: 'application/json' }
+      ],
+      form: [
+        { key: 'Content-Type', value: 'application/x-www-form-urlencoded' }
+      ],
+      cors: [
+        { key: 'Access-Control-Allow-Origin', value: '*' },
+        { key: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, DELETE' },
+        { key: 'Access-Control-Allow-Headers', value: 'Content-Type, Authorization' }
+      ],
+      auth: [
+        { key: 'Authorization', value: 'Bearer YOUR_TOKEN_HERE' }
+      ]
+    };
+
+    function renderHeaders() {
+      const container = document.getElementById('headers');
+      let html = '';
+
+      headers.forEach((h, i) => {
+        html += `
+          <div style="display: flex; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+            <input type="text" placeholder="Header-Name" value="${h.key}" class="header-key" data-index="${i}" style="flex: 1;">
+            <input type="text" placeholder="value" value="${h.value}" class="header-value" data-index="${i}" style="flex: 2;">
+            <button class="btn btn--small remove-header-btn" data-index="${i}">✕</button>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+
+      document.querySelectorAll('.header-key').forEach(input => {
+        input.addEventListener('input', function() {
+          headers[this.dataset.index].key = this.value;
+        });
+      });
+
+      document.querySelectorAll('.header-value').forEach(input => {
+        input.addEventListener('input', function() {
+          headers[this.dataset.index].value = this.value;
+        });
+      });
+
+      document.querySelectorAll('.remove-header-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          headers.splice(this.dataset.index, 1);
+          renderHeaders();
+        });
+      });
+    }
+
+    document.getElementById('preset').addEventListener('change', (e) => {
+      if (e.target.value) {
+        headers = [...presets[e.target.value]];
+        renderHeaders();
+      }
+    });
+
+    document.getElementById('addHeaderBtn').addEventListener('click', () => {
+      headers.push({ key: '', value: '' });
+      renderHeaders();
+    });
+
+    document.getElementById('generateBtn').addEventListener('click', () => {
+      const format = document.getElementById('exportFormat').value;
+      const url = document.getElementById('url').value || 'https://api.example.com/endpoint';
+      const filtered = headers.filter(h => h.key && h.value);
+
+      let output = '';
+
+      switch(format) {
+        case 'curl':
+          output = `curl -X GET "${url}" \\\n`;
+          filtered.forEach(h => {
+            output += `  -H "${h.key}: ${h.value}" \\\n`;
+          });
+          output = output.slice(0, -3);
+          break;
+
+        case 'fetch':
+          output = `fetch("${url}", {\n  method: "GET",\n  headers: {\n`;
+          filtered.forEach((h, i) => {
+            output += `    "${h.key}": "${h.value}"${i < filtered.length - 1 ? ',' : ''}\n`;
+          });
+          output += '  }\n});';
+          break;
+
+        case 'axios':
+          output = `axios.get("${url}", {\n  headers: {\n`;
+          filtered.forEach((h, i) => {
+            output += `    "${h.key}": "${h.value}"${i < filtered.length - 1 ? ',' : ''}\n`;
+          });
+          output += '  }\n});';
+          break;
+
+        case 'raw':
+          output = filtered.map(h => `${h.key}: ${h.value}`).join('\n');
+          break;
+      }
+
+      document.getElementById('exportOutput').value = output;
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      const text = document.getElementById('exportOutput').value;
+      if (text) DevUtils.copyToClipboard(text, this);
+      else DevUtils.showToast('Generate first', 'warning');
+    });
+
+    renderHeaders();
+  </script>
+</body>
+</html>

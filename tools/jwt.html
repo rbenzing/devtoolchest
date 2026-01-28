@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JWT Inspector | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+      <nav class="app-header__nav">
+        <span class="badge badge--primary">⭐ Featured</span>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Tool Info -->
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">JWT Inspector (Offline)</h2>
+        <p class="tool-info__description">
+          Decode and inspect JSON Web Tokens (JWT) offline. Parses header, payload, and signature.
+          <strong style="color: var(--accent-warning);">⚠️ No signature verification - for inspection purposes only.</strong>
+        </p>
+      </div>
+
+      <!-- Two-Pane Layout -->
+      <div class="two-pane">
+        <!-- Input Pane -->
+        <div class="pane">
+          <div class="pane__header">
+            JWT Token Input
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="jwtInput"
+              class="full-height"
+              placeholder="Paste your JWT token here...&#10;&#10;Example:&#10;eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+              style="border: none; border-radius: 0;"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm); flex-wrap: wrap;">
+            <button id="clearBtn" class="btn btn--small">
+              Clear
+            </button>
+            <button id="pasteBtn" class="btn btn--small">
+              📋 Paste
+            </button>
+            <button id="exampleBtn" class="btn btn--small">
+              Load Example
+            </button>
+            <div style="flex: 1;"></div>
+            <div id="validationIndicator" class="badge" style="display: none;"></div>
+          </div>
+        </div>
+
+        <!-- Output Pane -->
+        <div class="pane">
+          <div class="pane__header">
+            Decoded JWT
+            <button id="copyAllBtn" class="btn btn--small" style="float: right; margin: -0.25rem 0;">
+              📋 Copy All
+            </button>
+          </div>
+          <div class="pane__content" style="overflow-y: auto;">
+            <div id="decodedOutput">
+              <div style="text-align: center; color: var(--text-tertiary); padding: var(--space-xl);">
+                Paste a JWT token to inspect its contents
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Security Notice -->
+      <div class="alert alert--warning mt-2">
+        <strong>⚠️ Security Notice:</strong> This tool does NOT verify JWT signatures.
+        It only decodes and displays the token contents. Do not use this to validate token authenticity.
+        Always verify signatures on your server using a proper JWT library.
+      </div>
+
+      <!-- JWT Info -->
+      <div class="card mt-2">
+        <h3 class="card__header">About JWT (JSON Web Tokens)</h3>
+        <div class="card__body">
+          <p>A JWT consists of three parts separated by dots (.):</p>
+          <ul style="margin-left: var(--space-lg); color: var(--text-secondary);">
+            <li><strong style="color: var(--accent-info);">Header:</strong> Contains token type and algorithm (e.g., HS256, RS256)</li>
+            <li><strong style="color: var(--accent-success);">Payload:</strong> Contains claims (user data, expiration, etc.)</li>
+            <li><strong style="color: var(--accent-error);">Signature:</strong> Verifies the token hasn't been tampered with</li>
+          </ul>
+          <p style="margin-bottom: 0;">Common claims: <code>iss</code> (issuer), <code>sub</code> (subject), <code>aud</code> (audience),
+          <code>exp</code> (expiration), <code>iat</code> (issued at), <code>nbf</code> (not before)</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Load Utilities -->
+  <script src="../js/utils.js"></script>
+
+  <!-- Tool Script -->
+  <script>
+    // ============================================
+    // JWT Inspector
+    // ============================================
+
+    const jwtInput = document.getElementById('jwtInput');
+    const decodedOutput = document.getElementById('decodedOutput');
+    const validationIndicator = document.getElementById('validationIndicator');
+
+    // Example JWT for demo
+    const EXAMPLE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMiwiZXhwIjoxNTE2MzI1NDIyfQ.C_YzHhZmT0oL8s9nrNnmAUfSvKdVL1W21zMdYxr6KeE';
+
+    // ============================================
+    // JWT Parsing
+    // ============================================
+
+    function parseJWT(token) {
+      // Remove whitespace
+      token = token.trim();
+
+      // Split into parts
+      const parts = token.split('.');
+
+      if (parts.length !== 3) {
+        throw new Error('Invalid JWT: must have 3 parts separated by dots');
+      }
+
+      const [headerB64, payloadB64, signature] = parts;
+
+      // Decode header and payload
+      const header = JSON.parse(base64UrlDecode(headerB64));
+      const payload = JSON.parse(base64UrlDecode(payloadB64));
+
+      return {
+        raw: token,
+        header,
+        payload,
+        signature,
+        parts: {
+          header: headerB64,
+          payload: payloadB64,
+          signature: signature
+        }
+      };
+    }
+
+    function base64UrlDecode(str) {
+      // Convert Base64URL to Base64
+      let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+
+      // Pad with = to make length multiple of 4
+      while (base64.length % 4 !== 0) {
+        base64 += '=';
+      }
+
+      // Decode Base64
+      return decodeURIComponent(escape(atob(base64)));
+    }
+
+    // ============================================
+    // Rendering
+    // ============================================
+
+    function renderJWT(jwt) {
+      const html = `
+        <!-- Header Section -->
+        <div style="margin-bottom: var(--space-lg);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
+            <h3 style="color: var(--accent-info); margin: 0;">🔵 Header</h3>
+            <button class="btn btn--small copy-section-btn" data-content='${JSON.stringify(jwt.header, null, 2)}'>
+              📋 Copy
+            </button>
+          </div>
+          <div class="code-block">
+${JSON.stringify(jwt.header, null, 2)}
+          </div>
+          <div style="margin-top: var(--space-sm); font-size: var(--font-size-sm); color: var(--text-tertiary);">
+            Algorithm: <span class="badge badge--primary">${jwt.header.alg || 'none'}</span>
+            Type: <span class="badge">${jwt.header.typ || 'JWT'}</span>
+          </div>
+        </div>
+
+        <!-- Payload Section -->
+        <div style="margin-bottom: var(--space-lg);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
+            <h3 style="color: var(--accent-success); margin: 0;">🟢 Payload (Claims)</h3>
+            <button class="btn btn--small copy-section-btn" data-content='${JSON.stringify(jwt.payload, null, 2)}'>
+              📋 Copy
+            </button>
+          </div>
+          <div class="code-block">
+${JSON.stringify(jwt.payload, null, 2)}
+          </div>
+
+          <!-- Time-based Claims -->
+          ${renderTimeClaims(jwt.payload)}
+        </div>
+
+        <!-- Signature Section -->
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
+            <h3 style="color: var(--accent-error); margin: 0;">🔴 Signature</h3>
+            <button class="btn btn--small copy-section-btn" data-content='${jwt.signature}'>
+              📋 Copy
+            </button>
+          </div>
+          <div class="code-block" style="word-break: break-all;">
+${jwt.signature}
+          </div>
+          <div class="alert alert--warning" style="margin-top: var(--space-md);">
+            ⚠️ <strong>Not verified:</strong> Signature verification requires the secret key and is not performed by this tool.
+          </div>
+        </div>
+
+        <!-- Raw Parts -->
+        <div style="margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: 1px solid var(--border-primary);">
+          <h3 style="margin-bottom: var(--space-md);">Raw Parts (Base64URL Encoded)</h3>
+
+          <div style="margin-bottom: var(--space-md);">
+            <label class="form-label">Header (Base64URL)</label>
+            <div class="code-block" style="font-size: var(--font-size-xs); word-break: break-all;">
+${jwt.parts.header}
+            </div>
+          </div>
+
+          <div style="margin-bottom: var(--space-md);">
+            <label class="form-label">Payload (Base64URL)</label>
+            <div class="code-block" style="font-size: var(--font-size-xs); word-break: break-all;">
+${jwt.parts.payload}
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label">Signature (Base64URL)</label>
+            <div class="code-block" style="font-size: var(--font-size-xs); word-break: break-all;">
+${jwt.parts.signature}
+            </div>
+          </div>
+        </div>
+      `;
+
+      decodedOutput.innerHTML = html;
+
+      // Attach copy button handlers
+      decodedOutput.querySelectorAll('.copy-section-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          DevUtils.copyToClipboard(this.dataset.content, this);
+        });
+      });
+    }
+
+    function renderTimeClaims(payload) {
+      const now = Math.floor(Date.now() / 1000);
+      let html = '<div style="margin-top: var(--space-md); padding: var(--space-md); background-color: var(--bg-tertiary); border-radius: 4px;">';
+      html += '<strong style="color: var(--text-primary);">⏰ Time-based Claims:</strong><br>';
+
+      let hasTimeClaims = false;
+
+      // Issued At (iat)
+      if (payload.iat) {
+        hasTimeClaims = true;
+        const iatDate = new Date(payload.iat * 1000);
+        const iatAgo = DevUtils.getRelativeTime(payload.iat * 1000);
+        html += `<div style="margin-top: var(--space-sm); font-size: var(--font-size-sm);">
+          <span class="badge">iat</span> Issued: ${iatDate.toLocaleString()} (${iatAgo})
+        </div>`;
+      }
+
+      // Not Before (nbf)
+      if (payload.nbf) {
+        hasTimeClaims = true;
+        const nbfDate = new Date(payload.nbf * 1000);
+        const isValid = now >= payload.nbf;
+        const statusBadge = isValid
+          ? '<span class="badge badge--success">✓ Valid</span>'
+          : '<span class="badge badge--primary">Not yet valid</span>';
+        html += `<div style="margin-top: var(--space-sm); font-size: var(--font-size-sm);">
+          <span class="badge">nbf</span> Not Before: ${nbfDate.toLocaleString()} ${statusBadge}
+        </div>`;
+      }
+
+      // Expiration (exp)
+      if (payload.exp) {
+        hasTimeClaims = true;
+        const expDate = new Date(payload.exp * 1000);
+        const isExpired = now > payload.exp;
+        const timeLeft = isExpired ? 0 : payload.exp - now;
+
+        let statusBadge;
+        let timeText;
+
+        if (isExpired) {
+          const expiredAgo = DevUtils.getRelativeTime(payload.exp * 1000);
+          statusBadge = '<span class="badge badge--primary" style="background-color: rgba(248, 81, 73, 0.2); color: var(--accent-error); border-color: var(--accent-error);">✗ Expired</span>';
+          timeText = `(expired ${expiredAgo})`;
+        } else {
+          statusBadge = '<span class="badge badge--success">✓ Valid</span>';
+          timeText = `(expires in ${formatDuration(timeLeft)})`;
+        }
+
+        html += `<div style="margin-top: var(--space-sm); font-size: var(--font-size-sm);">
+          <span class="badge">exp</span> Expires: ${expDate.toLocaleString()} ${statusBadge} ${timeText}
+        </div>`;
+      }
+
+      if (!hasTimeClaims) {
+        html += '<div style="margin-top: var(--space-sm); font-size: var(--font-size-sm); color: var(--text-tertiary);">No time-based claims found</div>';
+      }
+
+      html += '</div>';
+      return html;
+    }
+
+    function formatDuration(seconds) {
+      const days = Math.floor(seconds / 86400);
+      const hours = Math.floor((seconds % 86400) / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = seconds % 60;
+
+      if (days > 0) return `${days}d ${hours}h`;
+      if (hours > 0) return `${hours}h ${minutes}m`;
+      if (minutes > 0) return `${minutes}m ${secs}s`;
+      return `${secs}s`;
+    }
+
+    // ============================================
+    // Event Handlers
+    // ============================================
+
+    function processJWT() {
+      const token = jwtInput.value.trim();
+
+      if (!token) {
+        decodedOutput.innerHTML = `
+          <div style="text-align: center; color: var(--text-tertiary); padding: var(--space-xl);">
+            Paste a JWT token to inspect its contents
+          </div>
+        `;
+        validationIndicator.style.display = 'none';
+        return;
+      }
+
+      try {
+        const jwt = parseJWT(token);
+        renderJWT(jwt);
+
+        validationIndicator.textContent = '✓ Valid JWT Structure';
+        validationIndicator.className = 'badge badge--success';
+        validationIndicator.style.display = 'inline-block';
+      } catch (error) {
+        decodedOutput.innerHTML = `
+          <div class="alert alert--error">
+            <strong>❌ Invalid JWT</strong>
+            <p style="margin-top: var(--space-sm); margin-bottom: 0;">${error.message}</p>
+          </div>
+        `;
+
+        validationIndicator.textContent = '✗ Invalid JWT';
+        validationIndicator.className = 'badge';
+        validationIndicator.style.backgroundColor = 'rgba(248, 81, 73, 0.2)';
+        validationIndicator.style.color = 'var(--accent-error)';
+        validationIndicator.style.borderColor = 'var(--accent-error)';
+        validationIndicator.style.display = 'inline-block';
+      }
+    }
+
+    jwtInput.addEventListener('input', DevUtils.debounce(processJWT, 500));
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      jwtInput.value = '';
+      processJWT();
+    });
+
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        jwtInput.value = text;
+        processJWT();
+        DevUtils.showToast('Pasted from clipboard', 'success');
+      } catch (err) {
+        DevUtils.showToast('Failed to paste from clipboard', 'error');
+      }
+    });
+
+    document.getElementById('exampleBtn').addEventListener('click', () => {
+      jwtInput.value = EXAMPLE_JWT;
+      processJWT();
+      DevUtils.showToast('Loaded example JWT', 'success');
+    });
+
+    document.getElementById('copyAllBtn').addEventListener('click', function() {
+      const content = decodedOutput.innerText;
+      if (content) {
+        DevUtils.copyToClipboard(content, this);
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    // ============================================
+    // Keyboard Shortcuts
+    // ============================================
+
+    document.addEventListener('keydown', (e) => {
+      // Ctrl+K: Clear
+      if (e.ctrlKey && e.key === 'k') {
+        e.preventDefault();
+        jwtInput.value = '';
+        processJWT();
+      }
+
+      // Ctrl+Enter: Process
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        processJWT();
+      }
+    });
+
+    // ============================================
+    // Initialization
+    // ============================================
+
+    jwtInput.focus();
+
+    console.log('JWT Inspector loaded');
+  </script>
+</body>
+</html>

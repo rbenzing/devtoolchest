@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSON ↔ CSV Converter | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">JSON ↔ CSV Converter</h2>
+        <p class="tool-info__description">
+          Convert between JSON and CSV formats with support for nested objects and arrays.
+        </p>
+      </div>
+
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <button id="jsonToCsvBtn" class="btn btn--primary">JSON → CSV</button>
+          <button id="csvToJsonBtn" class="btn">CSV → JSON</button>
+        </div>
+        <div class="toolbar__group">
+          <label style="margin-right: 0.5rem;">Delimiter:</label>
+          <select id="delimiter" class="btn btn--small">
+            <option value=",">Comma (,)</option>
+            <option value=";">Semicolon (;)</option>
+            <option value="\t">Tab</option>
+            <option value="|">Pipe (|)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="two-pane">
+        <div class="pane">
+          <div class="pane__header">
+            <span id="inputLabel">JSON Input</span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="inputText"
+              class="full-height"
+              placeholder='Enter JSON array:&#10;[&#10;  {"name":"John","age":30},&#10;  {"name":"Jane","age":25}&#10;]'
+              spellcheck="false"
+              style="border: none; border-radius: 0;"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="convertBtn" class="btn btn--primary btn--small">Convert</button>
+            <button id="clearInputBtn" class="btn btn--small">Clear</button>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane__header">
+            <span id="outputLabel">CSV Output</span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="outputText"
+              class="full-height"
+              placeholder="Converted result will appear here..."
+              readonly
+              style="border: none; border-radius: 0; background-color: var(--bg-primary);"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="copyBtn" class="btn btn--primary btn--small">📋 Copy</button>
+            <button id="downloadBtn" class="btn btn--small">💾 Download</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const jsonToCsvBtn = document.getElementById('jsonToCsvBtn');
+    const csvToJsonBtn = document.getElementById('csvToJsonBtn');
+    const inputLabel = document.getElementById('inputLabel');
+    const outputLabel = document.getElementById('outputLabel');
+    const delimiter = document.getElementById('delimiter');
+
+    let mode = 'jsonToCsv';
+
+    jsonToCsvBtn.addEventListener('click', () => {
+      mode = 'jsonToCsv';
+      jsonToCsvBtn.classList.add('btn--primary');
+      csvToJsonBtn.classList.remove('btn--primary');
+      inputLabel.textContent = 'JSON Input';
+      outputLabel.textContent = 'CSV Output';
+      inputText.placeholder = 'Enter JSON array:\n[\n  {"name":"John","age":30},\n  {"name":"Jane","age":25}\n]';
+      inputText.value = '';
+      outputText.value = '';
+    });
+
+    csvToJsonBtn.addEventListener('click', () => {
+      mode = 'csvToJson';
+      csvToJsonBtn.classList.add('btn--primary');
+      jsonToCsvBtn.classList.remove('btn--primary');
+      inputLabel.textContent = 'CSV Input';
+      outputLabel.textContent = 'JSON Output';
+      inputText.placeholder = 'Enter CSV data:\nname,age\nJohn,30\nJane,25';
+      inputText.value = '';
+      outputText.value = '';
+    });
+
+    function jsonToCsv(json) {
+      const data = JSON.parse(json);
+
+      if (!Array.isArray(data)) {
+        throw new Error('JSON must be an array of objects');
+      }
+
+      if (data.length === 0) {
+        return '';
+      }
+
+      const delim = delimiter.value === '\\t' ? '\t' : delimiter.value;
+
+      const headers = Object.keys(data[0]);
+      const csvRows = [];
+
+      csvRows.push(headers.map(h => escapeCSV(h, delim)).join(delim));
+
+      for (const row of data) {
+        const values = headers.map(header => {
+          const value = row[header];
+          if (value === null || value === undefined) return '';
+          if (typeof value === 'object') return escapeCSV(JSON.stringify(value), delim);
+          return escapeCSV(String(value), delim);
+        });
+        csvRows.push(values.join(delim));
+      }
+
+      return csvRows.join('\n');
+    }
+
+    function csvToJson(csv) {
+      const delim = delimiter.value === '\\t' ? '\t' : delimiter.value;
+      const lines = csv.trim().split('\n');
+
+      if (lines.length < 2) {
+        throw new Error('CSV must have at least a header row and one data row');
+      }
+
+      const headers = parseCSVLine(lines[0], delim);
+      const result = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const values = parseCSVLine(lines[i], delim);
+        const obj = {};
+
+        headers.forEach((header, index) => {
+          let value = values[index] || '';
+
+          if (value === '') {
+            obj[header] = null;
+          } else if (!isNaN(value) && value.trim() !== '') {
+            obj[header] = Number(value);
+          } else if (value === 'true' || value === 'false') {
+            obj[header] = value === 'true';
+          } else {
+            try {
+              obj[header] = JSON.parse(value);
+            } catch {
+              obj[header] = value;
+            }
+          }
+        });
+
+        result.push(obj);
+      }
+
+      return JSON.stringify(result, null, 2);
+    }
+
+    function escapeCSV(str, delim) {
+      if (str.includes(delim) || str.includes('"') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function parseCSVLine(line, delim) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        const nextChar = line[i + 1];
+
+        if (char === '"') {
+          if (inQuotes && nextChar === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === delim && !inQuotes) {
+          result.push(current);
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+
+      result.push(current);
+      return result;
+    }
+
+    document.getElementById('convertBtn').addEventListener('click', () => {
+      const input = inputText.value.trim();
+
+      if (!input) {
+        DevUtils.showToast('Please enter data to convert', 'warning');
+        return;
+      }
+
+      try {
+        let result;
+        if (mode === 'jsonToCsv') {
+          result = jsonToCsv(input);
+        } else {
+          result = csvToJson(input);
+        }
+        outputText.value = result;
+        DevUtils.showToast('Conversion successful', 'success');
+      } catch (error) {
+        DevUtils.showToast('Conversion error: ' + error.message, 'error');
+        outputText.value = '';
+      }
+    });
+
+    document.getElementById('clearInputBtn').addEventListener('click', () => {
+      inputText.value = '';
+      outputText.value = '';
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      if (outputText.value) {
+        DevUtils.copyToClipboard(outputText.value, this);
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (outputText.value) {
+        const ext = mode === 'jsonToCsv' ? 'csv' : 'json';
+        const mime = mode === 'jsonToCsv' ? 'text/csv' : 'application/json';
+        DevUtils.downloadFile(outputText.value, `converted.${ext}`, mime);
+      } else {
+        DevUtils.showToast('Nothing to download', 'warning');
+      }
+    });
+
+    inputText.focus();
+  </script>
+</body>
+</html>

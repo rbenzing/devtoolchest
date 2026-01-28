@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSON Formatter & Validator | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .json-display {
+      font-family: var(--font-mono);
+      font-size: var(--font-size-sm);
+      line-height: 1.6;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .json-key { color: #79c0ff; }
+    .json-string { color: #a5d6ff; }
+    .json-number { color: #7ee787; }
+    .json-boolean { color: #d2a8ff; }
+    .json-null { color: #ffa657; }
+    .json-error { color: var(--accent-error); }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+      <nav class="app-header__nav">
+        <span class="badge badge--primary">⭐ Featured</span>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- Tool Info -->
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">JSON Formatter & Validator</h2>
+        <p class="tool-info__description">
+          Format, minify, and validate JSON with syntax highlighting and error detection.
+        </p>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <button id="formatBtn" class="btn btn--primary">
+            📐 Format (Pretty)
+          </button>
+          <button id="minifyBtn" class="btn">
+            🗜️ Minify
+          </button>
+          <button id="validateBtn" class="btn">
+            ✓ Validate
+          </button>
+        </div>
+
+        <div class="toolbar__group">
+          <label class="form-label mb-0" style="margin-right: 0.5rem;">Indent:</label>
+          <select id="indentSize" class="btn">
+            <option value="2" selected>2 spaces</option>
+            <option value="4">4 spaces</option>
+            <option value="8">8 spaces</option>
+            <option value="tab">Tabs</option>
+          </select>
+
+          <button id="sortKeysBtn" class="btn" data-active="false">
+            Sort Keys
+          </button>
+        </div>
+      </div>
+
+      <!-- Two-Pane Layout -->
+      <div class="two-pane">
+        <!-- Input Pane -->
+        <div class="pane">
+          <div class="pane__header">
+            JSON Input
+            <span id="inputStats" style="float: right; color: var(--text-tertiary);"></span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="jsonInput"
+              class="full-height"
+              placeholder='Paste your JSON here...&#10;&#10;Example:&#10;{"name":"John","age":30,"city":"New York"}'
+              spellcheck="false"
+              style="border: none; border-radius: 0;"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="clearInputBtn" class="btn btn--small">
+              Clear
+            </button>
+            <button id="pasteBtn" class="btn btn--small">
+              📋 Paste
+            </button>
+            <input type="file" id="fileInput" style="display: none;" accept=".json,.txt">
+            <button id="loadFileBtn" class="btn btn--small">
+              📁 Load File
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Pane -->
+        <div class="pane">
+          <div class="pane__header">
+            Formatted JSON
+            <span id="outputStats" style="float: right; color: var(--text-tertiary);"></span>
+          </div>
+          <div class="pane__content" style="padding: var(--space-md); overflow: auto; background-color: var(--bg-primary);">
+            <div id="jsonOutput" class="json-display">
+              <div style="text-align: center; color: var(--text-tertiary);">
+                Formatted output will appear here
+              </div>
+            </div>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="copyBtn" class="btn btn--primary btn--small">
+              📋 Copy
+            </button>
+            <button id="downloadBtn" class="btn btn--small">
+              💾 Download
+            </button>
+            <button id="copyToInputBtn" class="btn btn--small">
+              ← Copy to Input
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Validation Status -->
+      <div id="validationStatus" class="mt-2" style="display: none;"></div>
+
+      <!-- Keyboard Shortcuts -->
+      <div style="margin-top: var(--space-lg); padding: var(--space-md); background-color: var(--bg-secondary); border-radius: 6px; font-size: var(--font-size-sm); color: var(--text-tertiary);">
+        <strong style="color: var(--text-primary);">Keyboard Shortcuts:</strong>
+        <kbd>Ctrl+Enter</kbd> Format |
+        <kbd>Ctrl+M</kbd> Minify |
+        <kbd>Ctrl+K</kbd> Clear |
+        <kbd>Ctrl+S</kbd> Download
+      </div>
+    </main>
+  </div>
+
+  <!-- Load Utilities -->
+  <script src="../js/utils.js"></script>
+
+  <!-- Tool Script -->
+  <script>
+    // ============================================
+    // JSON Formatter & Validator
+    // ============================================
+
+    const jsonInput = document.getElementById('jsonInput');
+    const jsonOutput = document.getElementById('jsonOutput');
+    const inputStats = document.getElementById('inputStats');
+    const outputStats = document.getElementById('outputStats');
+    const validationStatus = document.getElementById('validationStatus');
+    const indentSize = document.getElementById('indentSize');
+    const sortKeysBtn = document.getElementById('sortKeysBtn');
+
+    let sortKeys = false;
+
+    // ============================================
+    // JSON Processing
+    // ============================================
+
+    function formatJSON() {
+      const input = jsonInput.value.trim();
+
+      if (!input) {
+        showValidation('No JSON to format', 'warning');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(input);
+        const processed = sortKeys ? sortObjectKeys(parsed) : parsed;
+
+        const indent = indentSize.value === 'tab' ? '\t' : parseInt(indentSize.value);
+        const formatted = JSON.stringify(processed, null, indent);
+
+        displayFormattedJSON(formatted);
+        showValidation('✓ Valid JSON - Formatted successfully', 'success');
+        updateStats();
+      } catch (error) {
+        showValidation(`✗ Invalid JSON: ${error.message}`, 'error');
+        displayError(error);
+      }
+    }
+
+    function minifyJSON() {
+      const input = jsonInput.value.trim();
+
+      if (!input) {
+        showValidation('No JSON to minify', 'warning');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(input);
+        const processed = sortKeys ? sortObjectKeys(parsed) : parsed;
+        const minified = JSON.stringify(processed);
+
+        displayFormattedJSON(minified);
+        showValidation('✓ Valid JSON - Minified successfully', 'success');
+        updateStats();
+      } catch (error) {
+        showValidation(`✗ Invalid JSON: ${error.message}`, 'error');
+        displayError(error);
+      }
+    }
+
+    function validateJSON() {
+      const input = jsonInput.value.trim();
+
+      if (!input) {
+        showValidation('No JSON to validate', 'warning');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(input);
+        const stats = analyzeJSON(parsed);
+
+        let statsHtml = '<ul style="margin: var(--space-sm) 0 0 var(--space-lg);">';
+        statsHtml += `<li>Type: <strong>${stats.type}</strong></li>`;
+        if (stats.keys) statsHtml += `<li>Keys: <strong>${stats.keys}</strong></li>`;
+        if (stats.length) statsHtml += `<li>Array Length: <strong>${stats.length}</strong></li>`;
+        statsHtml += `<li>Depth: <strong>${stats.depth}</strong></li>`;
+        statsHtml += `<li>Size: <strong>${DevUtils.formatBytes(input.length)}</strong></li>`;
+        statsHtml += '</ul>';
+
+        showValidation('✓ Valid JSON' + statsHtml, 'success');
+
+        // Also format it
+        formatJSON();
+      } catch (error) {
+        showValidation(`✗ Invalid JSON: ${error.message}`, 'error');
+        displayError(error);
+      }
+    }
+
+    function sortObjectKeys(obj) {
+      if (Array.isArray(obj)) {
+        return obj.map(item => sortObjectKeys(item));
+      }
+
+      if (obj !== null && typeof obj === 'object') {
+        return Object.keys(obj)
+          .sort()
+          .reduce((sorted, key) => {
+            sorted[key] = sortObjectKeys(obj[key]);
+            return sorted;
+          }, {});
+      }
+
+      return obj;
+    }
+
+    function analyzeJSON(obj) {
+      const type = Array.isArray(obj) ? 'Array' : typeof obj;
+
+      const stats = { type };
+
+      if (Array.isArray(obj)) {
+        stats.length = obj.length;
+      } else if (typeof obj === 'object' && obj !== null) {
+        stats.keys = Object.keys(obj).length;
+      }
+
+      stats.depth = calculateDepth(obj);
+
+      return stats;
+    }
+
+    function calculateDepth(obj, depth = 0) {
+      if (typeof obj !== 'object' || obj === null) {
+        return depth;
+      }
+
+      const values = Array.isArray(obj) ? obj : Object.values(obj);
+
+      if (values.length === 0) {
+        return depth + 1;
+      }
+
+      return Math.max(...values.map(v => calculateDepth(v, depth + 1)));
+    }
+
+    // ============================================
+    // Display Functions
+    // ============================================
+
+    function displayFormattedJSON(jsonString) {
+      const highlighted = syntaxHighlight(jsonString);
+      jsonOutput.innerHTML = highlighted;
+    }
+
+    function syntaxHighlight(json) {
+      json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function(match) {
+        let cls = 'json-number';
+
+        if (/^"/.test(match)) {
+          if (/:$/.test(match)) {
+            cls = 'json-key';
+          } else {
+            cls = 'json-string';
+          }
+        } else if (/true|false/.test(match)) {
+          cls = 'json-boolean';
+        } else if (/null/.test(match)) {
+          cls = 'json-null';
+        }
+
+        return '<span class="' + cls + '">' + match + '</span>';
+      });
+    }
+
+    function displayError(error) {
+      jsonOutput.innerHTML = `
+        <div class="alert alert--error">
+          <strong>Syntax Error</strong>
+          <p style="margin-top: var(--space-sm); margin-bottom: 0;">${error.message}</p>
+        </div>
+      `;
+    }
+
+    function showValidation(message, type) {
+      validationStatus.className = `alert alert--${type}`;
+      validationStatus.innerHTML = message;
+      validationStatus.style.display = 'block';
+    }
+
+    function updateStats() {
+      const inputLength = jsonInput.value.length;
+      const outputLength = jsonOutput.textContent.length;
+
+      inputStats.textContent = inputLength > 0 ? `${DevUtils.formatNumber(inputLength)} chars` : '';
+      outputStats.textContent = outputLength > 0 ? `${DevUtils.formatNumber(outputLength)} chars` : '';
+    }
+
+    // ============================================
+    // Event Handlers
+    // ============================================
+
+    jsonInput.addEventListener('input', DevUtils.debounce(() => {
+      updateStats();
+    }, 300));
+
+    document.getElementById('formatBtn').addEventListener('click', formatJSON);
+    document.getElementById('minifyBtn').addEventListener('click', minifyJSON);
+    document.getElementById('validateBtn').addEventListener('click', validateJSON);
+
+    sortKeysBtn.addEventListener('click', () => {
+      sortKeys = !sortKeys;
+      sortKeysBtn.dataset.active = sortKeys;
+
+      if (sortKeys) {
+        sortKeysBtn.classList.add('btn--primary');
+      } else {
+        sortKeysBtn.classList.remove('btn--primary');
+      }
+
+      // Re-process if there's output
+      if (jsonOutput.textContent.trim()) {
+        formatJSON();
+      }
+    });
+
+    document.getElementById('clearInputBtn').addEventListener('click', () => {
+      jsonInput.value = '';
+      jsonOutput.innerHTML = '<div style="text-align: center; color: var(--text-tertiary);">Formatted output will appear here</div>';
+      validationStatus.style.display = 'none';
+      updateStats();
+    });
+
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        jsonInput.value = text;
+        updateStats();
+        DevUtils.showToast('Pasted from clipboard', 'success');
+      } catch (err) {
+        DevUtils.showToast('Failed to paste from clipboard', 'error');
+      }
+    });
+
+    document.getElementById('loadFileBtn').addEventListener('click', () => {
+      document.getElementById('fileInput').click();
+    });
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        try {
+          const text = await DevUtils.readFileAsText(file);
+          jsonInput.value = text;
+          updateStats();
+          DevUtils.showToast(`Loaded ${file.name}`, 'success');
+        } catch (err) {
+          DevUtils.showToast('Failed to load file', 'error');
+        }
+      }
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      const text = jsonOutput.textContent;
+      if (text && text.trim()) {
+        DevUtils.copyToClipboard(text, this);
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      const text = jsonOutput.textContent;
+      if (text && text.trim()) {
+        DevUtils.downloadFile(text, 'formatted.json', 'application/json');
+      } else {
+        DevUtils.showToast('Nothing to download', 'warning');
+      }
+    });
+
+    document.getElementById('copyToInputBtn').addEventListener('click', () => {
+      const text = jsonOutput.textContent;
+      if (text && text.trim()) {
+        jsonInput.value = text;
+        updateStats();
+        DevUtils.showToast('Copied to input', 'success');
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    // ============================================
+    // Keyboard Shortcuts
+    // ============================================
+
+    document.addEventListener('keydown', (e) => {
+      // Ctrl+Enter: Format
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        formatJSON();
+      }
+
+      // Ctrl+M: Minify
+      if (e.ctrlKey && e.key === 'm') {
+        e.preventDefault();
+        minifyJSON();
+      }
+
+      // Ctrl+K: Clear
+      if (e.ctrlKey && e.key === 'k') {
+        e.preventDefault();
+        jsonInput.value = '';
+        jsonOutput.innerHTML = '<div style="text-align: center; color: var(--text-tertiary);">Formatted output will appear here</div>';
+        validationStatus.style.display = 'none';
+        updateStats();
+      }
+
+      // Ctrl+S: Download
+      if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        const text = jsonOutput.textContent;
+        if (text && text.trim()) {
+          DevUtils.downloadFile(text, 'formatted.json', 'application/json');
+        }
+      }
+    });
+
+    // ============================================
+    // Initialization
+    // ============================================
+
+    updateStats();
+    jsonInput.focus();
+
+    console.log('JSON Formatter & Validator loaded');
+  </script>
+</body>
+</html>

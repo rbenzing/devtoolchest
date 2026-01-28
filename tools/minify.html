@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Minifier / Beautifier | DevToolChest</title>
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 class="app-header__title">
+        <a href="../index.html" style="color: inherit; text-decoration: none;">← DevToolChest</a>
+      </h1>
+    </header>
+
+    <main class="app-main">
+      <div class="tool-info mb-2">
+        <h2 class="tool-info__title">Code Minifier / Beautifier</h2>
+        <p class="tool-info__description">
+          Minify or beautify JavaScript, HTML, and CSS code with basic formatting rules.
+        </p>
+      </div>
+
+      <div class="toolbar mb-2">
+        <div class="toolbar__group">
+          <label style="margin-right: 0.5rem;">Language:</label>
+          <select id="language" class="btn">
+            <option value="js">JavaScript</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="json">JSON</option>
+          </select>
+        </div>
+        <div class="toolbar__group">
+          <button id="minifyBtn" class="btn btn--primary">Minify</button>
+          <button id="beautifyBtn" class="btn">Beautify</button>
+        </div>
+      </div>
+
+      <div class="two-pane">
+        <div class="pane">
+          <div class="pane__header">Input Code</div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="inputCode"
+              class="full-height"
+              placeholder="Paste your code here..."
+              spellcheck="false"
+              style="border: none; border-radius: 0;"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane__header">
+            Output Code
+            <span id="stats" style="float: right; color: var(--text-tertiary);"></span>
+          </div>
+          <div class="pane__content" style="padding: 0;">
+            <textarea
+              id="outputCode"
+              class="full-height"
+              placeholder="Processed code will appear here..."
+              readonly
+              style="border: none; border-radius: 0; background-color: var(--bg-primary);"
+            ></textarea>
+          </div>
+          <div style="padding: var(--space-md); border-top: 1px solid var(--border-primary); display: flex; gap: var(--space-sm);">
+            <button id="copyBtn" class="btn btn--primary btn--small">📋 Copy</button>
+            <button id="downloadBtn" class="btn btn--small">💾 Download</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script>
+    const inputCode = document.getElementById('inputCode');
+    const outputCode = document.getElementById('outputCode');
+    const language = document.getElementById('language');
+    const stats = document.getElementById('stats');
+
+    function minifyJS(code) {
+      return code
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*([{}();,:])\s*/g, '$1')
+        .trim();
+    }
+
+    function minifyHTML(code) {
+      return code
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/>\s+</g, '><')
+        .trim();
+    }
+
+    function minifyCSS(code) {
+      return code
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s*([{}:;,])\s*/g, '$1')
+        .trim();
+    }
+
+    function beautifyJS(code) {
+      let result = '';
+      let indent = 0;
+      const tab = '  ';
+
+      for (let i = 0; i < code.length; i++) {
+        const char = code[i];
+        const next = code[i + 1];
+
+        if (char === '{') {
+          result += ' {\n';
+          indent++;
+          result += tab.repeat(indent);
+        } else if (char === '}') {
+          result += '\n';
+          indent--;
+          result += tab.repeat(indent) + '}';
+          if (next && next !== ';' && next !== ',') result += '\n' + tab.repeat(indent);
+        } else if (char === ';') {
+          result += ';\n' + tab.repeat(indent);
+        } else if (char === ',') {
+          result += ', ';
+        } else {
+          result += char;
+        }
+      }
+
+      return result.replace(/\n\s*\n/g, '\n').trim();
+    }
+
+    function beautifyHTML(code) {
+      let result = '';
+      let indent = 0;
+      const tab = '  ';
+      let i = 0;
+
+      while (i < code.length) {
+        if (code[i] === '<') {
+          if (code[i + 1] === '/') {
+            indent--;
+            result += '\n' + tab.repeat(indent);
+          } else if (code.substring(i, i + 4) !== '<!--') {
+            result += '\n' + tab.repeat(indent);
+          }
+
+          let tagEnd = code.indexOf('>', i);
+          result += code.substring(i, tagEnd + 1);
+
+          if (code[i + 1] !== '/' && code[tagEnd - 1] !== '/' && code.substring(i, i + 4) !== '<!--') {
+            indent++;
+          }
+
+          i = tagEnd + 1;
+        } else {
+          result += code[i];
+          i++;
+        }
+      }
+
+      return result.trim();
+    }
+
+    function beautifyCSS(code) {
+      return code
+        .replace(/\{/g, ' {\n  ')
+        .replace(/\}/g, '\n}\n')
+        .replace(/;/g, ';\n  ')
+        .replace(/\n\s*\n/g, '\n')
+        .trim();
+    }
+
+    document.getElementById('minifyBtn').addEventListener('click', () => {
+      const code = inputCode.value;
+      const lang = language.value;
+
+      if (!code.trim()) {
+        DevUtils.showToast('Please enter code to minify', 'warning');
+        return;
+      }
+
+      let result;
+
+      try {
+        switch(lang) {
+          case 'js': result = minifyJS(code); break;
+          case 'html': result = minifyHTML(code); break;
+          case 'css': result = minifyCSS(code); break;
+          case 'json': result = JSON.stringify(JSON.parse(code)); break;
+        }
+
+        outputCode.value = result;
+        updateStats(code, result);
+        DevUtils.showToast('Code minified', 'success');
+      } catch (error) {
+        DevUtils.showToast('Error: ' + error.message, 'error');
+      }
+    });
+
+    document.getElementById('beautifyBtn').addEventListener('click', () => {
+      const code = inputCode.value;
+      const lang = language.value;
+
+      if (!code.trim()) {
+        DevUtils.showToast('Please enter code to beautify', 'warning');
+        return;
+      }
+
+      let result;
+
+      try {
+        switch(lang) {
+          case 'js': result = beautifyJS(code); break;
+          case 'html': result = beautifyHTML(code); break;
+          case 'css': result = beautifyCSS(code); break;
+          case 'json': result = JSON.stringify(JSON.parse(code), null, 2); break;
+        }
+
+        outputCode.value = result;
+        updateStats(code, result);
+        DevUtils.showToast('Code beautified', 'success');
+      } catch (error) {
+        DevUtils.showToast('Error: ' + error.message, 'error');
+      }
+    });
+
+    function updateStats(input, output) {
+      const inputSize = new Blob([input]).size;
+      const outputSize = new Blob([output]).size;
+      const reduction = ((1 - outputSize / inputSize) * 100).toFixed(1);
+
+      stats.textContent = `${DevUtils.formatBytes(inputSize)} → ${DevUtils.formatBytes(outputSize)} (${reduction > 0 ? '-' : '+'}${Math.abs(reduction)}%)`;
+    }
+
+    document.getElementById('copyBtn').addEventListener('click', function() {
+      if (outputCode.value) {
+        DevUtils.copyToClipboard(outputCode.value, this);
+      } else {
+        DevUtils.showToast('Nothing to copy', 'warning');
+      }
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (outputCode.value) {
+        const ext = { js: 'js', html: 'html', css: 'css', json: 'json' }[language.value];
+        DevUtils.downloadFile(outputCode.value, `output.${ext}`, 'text/plain');
+      } else {
+        DevUtils.showToast('Nothing to download', 'warning');
+      }
+    });
+
+    inputCode.focus();
+  </script>
+</body>
+</html>
